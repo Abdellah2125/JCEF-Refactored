@@ -1,7 +1,7 @@
 {
   "ok" : true,
-  "timestamp" : 1795280873035,
-  "durationMs" : 4207,
+  "timestamp" : 1795281921436,
+  "durationMs" : 4027,
   "dataset" : "C:\\Users\\ASUS Vivo\\AppData\\Roaming\\ThreatDetector\\testdata\\project_test_dataset.csv",
   "backend" : "tauri",
   "count" : 10,
@@ -11,7 +11,7 @@
     "High" : 4,
     "NotVerified" : 2
   },
-  "batchId" : "batch-1795280872256",
+  "batchId" : "batch-1795281920672",
   "error" : "",
   "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemDark",
   "window" : {
@@ -21,10 +21,10 @@
     "height" : 620.6666870117188,
     "insideVisualBounds" : true,
     "visualBounds" : {
-      "minX" : 0.0,
-      "minY" : 0.0,
+      "height" : 689.0,
       "width" : 1280.0,
-      "height" : 689.0
+      "minY" : 0.0,
+      "minX" : 0.0
     },
     "outputScaleX" : 1.5,
     "outputScaleY" : 1.5,
@@ -59,79 +59,8 @@
       "errors" : [ ]
     }
   },
-  "screenshot" : "C:\\Users\\ASUS Vivo\\Desktop\\JCEF Refactored\\screenshot-index.png",
+  "screenshot" : "C:\\Users\\ASUS Vivo\\Desktop\\JCEF Refactored\\source\\screenshot-index.png",
   "results" : [ {
-    "id" : "2",
-    "inputType" : "url",
-    "input" : "http://192.168.1.50/portal/update",
-    "riskLevel" : "High",
-    "risk" : "high",
-    "state" : "THREAT",
-    "score" : 90,
-    "status" : "verified",
-    "category" : "High Risk Threat Detected",
-    "details" : "Uses unencrypted HTTP protocol; Hostname is a raw IP address instead of a domain name",
-    "reasons" : [ "Uses unencrypted HTTP protocol", "Hostname is a raw IP address instead of a domain name" ],
-    "triggeredRules" : [ {
-      "id" : "http_protocol",
-      "description" : "Uses unencrypted HTTP protocol",
-      "points" : 2
-    }, {
-      "id" : "ip_host",
-      "description" : "Hostname is a raw IP address instead of a domain name",
-      "points" : 4
-    } ],
-    "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
-    "error" : null,
-    "durationMs" : 14,
-    "ts" : 1795280872335
-  }, {
-    "id" : "4",
-    "inputType" : "url",
-    "input" : "http://user:token@secure-portal.net/auth",
-    "riskLevel" : "High",
-    "risk" : "high",
-    "state" : "THREAT",
-    "score" : 99,
-    "status" : "verified",
-    "category" : "High Risk Threat Detected",
-    "details" : "Uses unencrypted HTTP protocol; Contains @ symbol in authority section (user credentials spoofing); Hostname contains 2 suspicious keyword(s)",
-    "reasons" : [ "Uses unencrypted HTTP protocol", "Contains @ symbol in authority section (user credentials spoofing)", "Hostname contains 2 suspicious keyword(s)" ],
-    "triggeredRules" : [ {
-      "id" : "http_protocol",
-      "description" : "Uses unencrypted HTTP protocol",
-      "points" : 2
-    }, {
-      "id" : "authority_userinfo",
-      "description" : "Contains @ symbol in authority section (user credentials spoofing)",
-      "points" : 4
-    }, {
-      "id" : "suspicious_keyword",
-      "description" : "Hostname contains 2 suspicious keyword(s)",
-      "points" : 2
-    } ],
-    "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
-    "error" : null,
-    "durationMs" : 14,
-    "ts" : 1795280872429
-  }, {
-    "id" : "1",
-    "inputType" : "url",
-    "input" : "https://www.example.edu/courses/cs302",
-    "riskLevel" : "Low",
-    "risk" : "low",
-    "state" : "SAFE",
-    "score" : 12,
-    "status" : "verified",
-    "category" : "Legitimate URL",
-    "details" : "Valid protocol and standard structure; clean inspection.",
-    "reasons" : [ "No suspicious heuristic patterns detected." ],
-    "triggeredRules" : [ ],
-    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
-    "error" : null,
-    "durationMs" : 14,
-    "ts" : 1795280872430
-  }, {
     "id" : "3",
     "inputType" : "url",
     "input" : "http://brand.account-security.example-portal.net/login",
@@ -159,7 +88,7 @@
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
     "durationMs" : 15,
-    "ts" : 1795280872431
+    "ts" : 1795281920757
   }, {
     "id" : "5",
     "inputType" : "url",
@@ -179,8 +108,79 @@
     } ],
     "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
     "error" : null,
+    "durationMs" : 15,
+    "ts" : 1795281920842
+  }, {
+    "id" : "2",
+    "inputType" : "url",
+    "input" : "http://192.168.1.50/portal/update",
+    "riskLevel" : "High",
+    "risk" : "high",
+    "state" : "THREAT",
+    "score" : 90,
+    "status" : "verified",
+    "category" : "High Risk Threat Detected",
+    "details" : "Uses unencrypted HTTP protocol; Hostname is a raw IP address instead of a domain name",
+    "reasons" : [ "Uses unencrypted HTTP protocol", "Hostname is a raw IP address instead of a domain name" ],
+    "triggeredRules" : [ {
+      "id" : "http_protocol",
+      "description" : "Uses unencrypted HTTP protocol",
+      "points" : 2
+    }, {
+      "id" : "ip_host",
+      "description" : "Hostname is a raw IP address instead of a domain name",
+      "points" : 4
+    } ],
+    "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
+    "error" : null,
+    "durationMs" : 15,
+    "ts" : 1795281920842
+  }, {
+    "id" : "1",
+    "inputType" : "url",
+    "input" : "https://www.example.edu/courses/cs302",
+    "riskLevel" : "Low",
+    "risk" : "low",
+    "state" : "SAFE",
+    "score" : 12,
+    "status" : "verified",
+    "category" : "Legitimate URL",
+    "details" : "Valid protocol and standard structure; clean inspection.",
+    "reasons" : [ "No suspicious heuristic patterns detected." ],
+    "triggeredRules" : [ ],
+    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
+    "error" : null,
+    "durationMs" : 15,
+    "ts" : 1795281920842
+  }, {
+    "id" : "4",
+    "inputType" : "url",
+    "input" : "http://user:token@secure-portal.net/auth",
+    "riskLevel" : "High",
+    "risk" : "high",
+    "state" : "THREAT",
+    "score" : 99,
+    "status" : "verified",
+    "category" : "High Risk Threat Detected",
+    "details" : "Uses unencrypted HTTP protocol; Contains @ symbol in authority section (user credentials spoofing); Hostname contains 2 suspicious keyword(s)",
+    "reasons" : [ "Uses unencrypted HTTP protocol", "Contains @ symbol in authority section (user credentials spoofing)", "Hostname contains 2 suspicious keyword(s)" ],
+    "triggeredRules" : [ {
+      "id" : "http_protocol",
+      "description" : "Uses unencrypted HTTP protocol",
+      "points" : 2
+    }, {
+      "id" : "authority_userinfo",
+      "description" : "Contains @ symbol in authority section (user credentials spoofing)",
+      "points" : 4
+    }, {
+      "id" : "suspicious_keyword",
+      "description" : "Hostname contains 2 suspicious keyword(s)",
+      "points" : 2
+    } ],
+    "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
+    "error" : null,
     "durationMs" : 0,
-    "ts" : 1795280872432
+    "ts" : 1795281920844
   }, {
     "id" : "8",
     "inputType" : "message",
@@ -204,8 +204,8 @@
     } ],
     "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
     "error" : null,
-    "durationMs" : 2,
-    "ts" : 1795280872432
+    "durationMs" : 1,
+    "ts" : 1795281920844
   }, {
     "id" : "6",
     "inputType" : "message",
@@ -225,8 +225,8 @@
     } ],
     "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
     "error" : null,
-    "durationMs" : 3,
-    "ts" : 1795280872432
+    "durationMs" : 2,
+    "ts" : 1795281920845
   }, {
     "id" : "9",
     "inputType" : "url",
@@ -245,8 +245,8 @@
       "kind" : "MalformedUrl(\"relative URL without a base\")",
       "message" : "Malformed URL format: relative URL without a base"
     },
-    "durationMs" : 3,
-    "ts" : 1795280872433
+    "durationMs" : 2,
+    "ts" : 1795281920845
   }, {
     "id" : "7",
     "inputType" : "message",
@@ -282,8 +282,8 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 3,
-    "ts" : 1795280872434
+    "durationMs" : 2,
+    "ts" : 1795281920846
   }, {
     "id" : "10",
     "inputType" : "message",
@@ -302,7 +302,7 @@
       "kind" : "EmptyInput",
       "message" : "Input is empty"
     },
-    "durationMs" : 1,
-    "ts" : 1795280872434
+    "durationMs" : 0,
+    "ts" : 1795281920846
   } ]
 }

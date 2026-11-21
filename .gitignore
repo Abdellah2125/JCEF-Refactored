@@ -1,3 +1,6 @@
-target/
-.tools/
+/app/
+/runtime/
+/jcef-bundle/
+/build-release/
+/Threat Detector.exe
 *.log
