@@ -34,6 +34,13 @@ public final class WindowsTheme {
     private WindowsTheme() {
     }
 
+    /** User-agent marker the front-end reads to resolve "system" before paint. */
+    public static String userAgentMarker() {
+        return isDark()
+                .map(dark -> dark ? "TDSystemDark" : "TDSystemLight")
+                .orElse("TDSystemUnknown");
+    }
+
     /** present=true -> dark, present=false -> light, empty -> unknown. */
     public static Optional<Boolean> isDark() {
         String os = System.getProperty("os.name", "").toLowerCase();

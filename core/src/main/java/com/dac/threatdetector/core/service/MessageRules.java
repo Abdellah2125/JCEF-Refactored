@@ -9,15 +9,31 @@ import java.util.Locale;
 /** Local heuristic message rules, translated 1:1 from message_rules.rs. */
 public final class MessageRules {
 
-    private static final List<String> URGENCY_PHRASES = List.of(
-            "within 24 hours", "immediately", "urgent", "24 hours", "asap", "act now");
+    /** Fires when any phrase occurs in the lowercased message. */
+    private record PhraseRule(List<String> phrases, String id, String description, int points) {
+        boolean matches(String lower) {
+            return phrases.stream().anyMatch(lower::contains);
+        }
+    }
 
-    private static final List<String> SUSPENSION_PHRASES = List.of(
-            "prevent suspension", "suspend", "locked", "terminated", "restricted",
-            "unauthorized activity");
-
-    private static final List<String> ACTION_PHRASES = List.of(
-            "review your", "click here", "confirm", "action required", "log in to", "update your");
+    private static final List<PhraseRule> PHRASE_RULES = List.of(
+            new PhraseRule(List.of(
+                    "within 24 hours", "immediately", "urgent", "24 hours", "asap", "act now"),
+                    "urgency_language",
+                    "Urgent time window or pressure tactic detected", 2),
+            new PhraseRule(List.of(
+                    "prevent suspension", "suspend", "locked", "terminated", "restricted",
+                    "unauthorized activity"),
+                    "suspension_threat",
+                    "Account suspension threat or penalty warning", 3),
+            new PhraseRule(List.of(
+                    "review your", "click here", "confirm", "action required", "log in to",
+                    "update your"),
+                    "action_request",
+                    "Vague or unsolicited action request", 1),
+            new PhraseRule(List.of("account", "security settings", "credentials"),
+                    "account_reference",
+                    "Message references user account or security credentials", 1));
 
     private MessageRules() {
     }
@@ -26,25 +42,10 @@ public final class MessageRules {
         List<RuleHit> hits = new ArrayList<>();
         String lower = text.toLowerCase(Locale.ROOT);
 
-        if (URGENCY_PHRASES.stream().anyMatch(lower::contains)) {
-            hits.add(new RuleHit("urgency_language",
-                    "Urgent time window or pressure tactic detected", 2));
-        }
-
-        if (SUSPENSION_PHRASES.stream().anyMatch(lower::contains)) {
-            hits.add(new RuleHit("suspension_threat",
-                    "Account suspension threat or penalty warning", 3));
-        }
-
-        if (ACTION_PHRASES.stream().anyMatch(lower::contains)) {
-            hits.add(new RuleHit("action_request", "Vague or unsolicited action request", 1));
-        }
-
-        if (lower.contains("account")
-                || lower.contains("security settings")
-                || lower.contains("credentials")) {
-            hits.add(new RuleHit("account_reference",
-                    "Message references user account or security credentials", 1));
+        for (PhraseRule rule : PHRASE_RULES) {
+            if (rule.matches(lower)) {
+                hits.add(new RuleHit(rule.id(), rule.description(), rule.points()));
+            }
         }
 
         for (String word : splitWhitespace(text)) {

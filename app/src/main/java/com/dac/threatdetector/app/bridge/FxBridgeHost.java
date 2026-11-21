@@ -15,9 +15,23 @@ public final class FxBridgeHost implements BridgeHost {
 
     private final Stage stage;
     private volatile JSObject shim;
+    private volatile Runnable navPrepare;
 
     public FxBridgeHost(Stage stage) {
         this.stage = stage;
+    }
+
+    /** Snapshot hook the shell registers to freeze the departing page. */
+    public void setNavPrepare(Runnable action) {
+        navPrepare = action;
+    }
+
+    @Override
+    public void navPrepare() {
+        Runnable action = navPrepare;
+        if (action != null) {
+            action.run();
+        }
     }
 
     /** Keeps the page's shim object; call on the FX thread after each load. */

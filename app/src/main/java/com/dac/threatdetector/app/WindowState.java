@@ -4,13 +4,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * Window geometry policy: 90% of the screen (capped at 1280x800) on first
- * launch, saved geometry only when it still fits a screen, and --reset-window
- * support. Pure data, so it is unit tested without a JavaFX toolkit.
+ * launch, saved geometry only when it still fits a screen, --reset-window.
+ * Pure data, so it is unit tested without a JavaFX toolkit.
  */
 public final class WindowState {
 
@@ -58,15 +60,14 @@ public final class WindowState {
         }
         double minW = Math.min(MIN_WIDTH, area.width());
         double minH = Math.min(MIN_HEIGHT, area.height());
-        double width = Math.min(area.width(), Math.max(minW, area.width() * 0.9));
-        double height = Math.min(area.height(), Math.max(minH, area.height() * 0.9));
-        width = Math.min(width, MAX_WIDTH);
-        height = Math.min(height, MAX_HEIGHT);
+        double width = Math.min(MAX_WIDTH,
+                Math.min(area.width(), Math.max(minW, area.width() * 0.9)));
+        double height = Math.min(MAX_HEIGHT,
+                Math.min(area.height(), Math.max(minH, area.height() * 0.9)));
         return new Bounds(
                 area.x() + (area.width() - width) / 2.0,
                 area.y() + (area.height() - height) / 2.0,
-                width,
-                height);
+                width, height);
     }
 
     /**
@@ -82,12 +83,10 @@ public final class WindowState {
             if (area == null || !area.usable()) {
                 continue;
             }
-            double minW = Math.min(MIN_WIDTH, area.width());
-            double minH = Math.min(MIN_HEIGHT, area.height());
             Bounds fitted = new Bounds(
                     saved.x(), saved.y(),
-                    Math.max(saved.width(), minW),
-                    Math.max(saved.height(), minH));
+                    Math.max(saved.width(), Math.min(MIN_WIDTH, area.width())),
+                    Math.max(saved.height(), Math.min(MIN_HEIGHT, area.height())));
             if (fitted.fullyInside(area)) {
                 return Optional.of(fitted);
             }
@@ -101,32 +100,24 @@ public final class WindowState {
             return Optional.empty();
         }
         try {
-            double x = Double.NaN;
-            double y = Double.NaN;
-            double width = Double.NaN;
-            double height = Double.NaN;
+            Map<String, Double> values = new HashMap<>();
             for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 String text = line.trim();
-                if (text.isEmpty() || text.startsWith("#")) {
-                    continue;
-                }
                 int split = text.indexOf('=');
-                if (split <= 0) {
+                if (text.isEmpty() || text.startsWith("#") || split <= 0) {
                     continue;
                 }
                 String key = text.substring(0, split).trim();
-                String value = text.substring(split + 1).trim();
-                switch (key) {
-                    case "x" -> x = parse(value);
-                    case "y" -> y = parse(value);
-                    case "width" -> width = parse(value);
-                    case "height" -> height = parse(value);
-                    default -> {
-                        // Forward-compatible: unknown keys are ignored.
-                    }
+                if (key.equals("x") || key.equals("y") || key.equals("width")
+                        || key.equals("height")) {
+                    values.put(key, parse(text.substring(split + 1).trim()));
                 }
             }
-            Bounds bounds = new Bounds(x, y, width, height);
+            Bounds bounds = new Bounds(
+                    values.getOrDefault("x", Double.NaN),
+                    values.getOrDefault("y", Double.NaN),
+                    values.getOrDefault("width", Double.NaN),
+                    values.getOrDefault("height", Double.NaN));
             return bounds.finitePositive() ? Optional.of(bounds) : Optional.empty();
         } catch (IOException | RuntimeException error) {
             return Optional.empty();
@@ -151,12 +142,11 @@ public final class WindowState {
             if (parent != null) {
                 Files.createDirectories(parent);
             }
-            String text = "# Threat Detector window state\n"
+            Files.writeString(file, "# Threat Detector window state\n"
                     + "x=" + bounds.x() + "\n"
                     + "y=" + bounds.y() + "\n"
                     + "width=" + bounds.width() + "\n"
-                    + "height=" + bounds.height() + "\n";
-            Files.writeString(file, text, StandardCharsets.UTF_8);
+                    + "height=" + bounds.height() + "\n", StandardCharsets.UTF_8);
         } catch (IOException ignored) {
             // Diagnostics only; the next launch falls back to the default size.
         }

@@ -7,7 +7,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.JarURLConnection;
-import java.net.URI;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -23,16 +22,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Serves the copied front-end over a loopback HTTP server with a stable port.
- *
- * <p>A stable http://127.0.0.1:PORT origin gives WebView a durable localStorage
- * origin across restarts; file:// origins are opaque in WebKit and would lose
- * history and settings between launches.
+ * Serves the extracted front-end over a stable loopback origin, so WebView
+ * keeps one durable localStorage origin across restarts.
  */
 public final class WebHost implements AutoCloseable {
 
     private static final Logger LOG = Logger.getLogger(WebHost.class.getName());
     private static final int PREFERRED_PORT = 47821;
+    private static final byte[] NOT_FOUND = "Not found".getBytes(StandardCharsets.UTF_8);
 
     private final HttpServer server;
     private final Path root;
@@ -54,7 +51,8 @@ public final class WebHost implements AutoCloseable {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", PREFERRED_PORT), 0);
             port = PREFERRED_PORT;
         } catch (IOException bindFailure) {
-            LOG.warning("Port " + PREFERRED_PORT + " busy, using an ephemeral port: " + bindFailure.getMessage());
+            LOG.warning("Port " + PREFERRED_PORT + " busy, using an ephemeral port: "
+                    + bindFailure.getMessage());
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             port = server.getAddress().getPort();
         }
@@ -70,40 +68,36 @@ public final class WebHost implements AutoCloseable {
         return "http://127.0.0.1:" + port + "/";
     }
 
-    public Path root() {
-        return root;
-    }
-
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
-            String rawPath = exchange.getRequestURI().getPath();
-            String decoded = URLDecoder.decode(rawPath, StandardCharsets.UTF_8);
+            String decoded = URLDecoder.decode(
+                    exchange.getRequestURI().getPath(), StandardCharsets.UTF_8);
             if (decoded.isEmpty() || decoded.equals("/")) {
                 decoded = "/index.html";
+            } else if (decoded.endsWith("/")) {
+                decoded += "index.html";
             }
-            if (decoded.endsWith("/")) {
-                decoded = decoded + "index.html";
-            }
-            String relative = decoded.startsWith("/") ? decoded.substring(1) : decoded;
-            Path file = root.resolve(relative).normalize();
+            Path file = root.resolve(
+                    decoded.startsWith("/") ? decoded.substring(1) : decoded).normalize();
             if (!file.startsWith(root) || !Files.isRegularFile(file)) {
-                byte[] body = "Not found".getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().add("Content-Type", "text/plain; charset=utf-8");
-                exchange.sendResponseHeaders(404, body.length);
-                try (OutputStream out = exchange.getResponseBody()) {
-                    out.write(body);
-                }
+                send(exchange, 404, "text/plain; charset=utf-8", NOT_FOUND);
                 return;
             }
-            byte[] body = Files.readAllBytes(file);
-            exchange.getResponseHeaders().add("Content-Type", mimeType(file.getFileName().toString()));
             exchange.getResponseHeaders().add("Cache-Control", "no-store");
-            exchange.sendResponseHeaders(200, body.length);
-            try (OutputStream out = exchange.getResponseBody()) {
-                out.write(body);
-            }
+            send(exchange, 200, mimeType(file.getFileName().toString()),
+                    Files.readAllBytes(file));
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Request failed", e);
+        }
+    }
+
+    private static void send(
+            HttpExchange exchange, int status, String contentType, byte[] body)
+            throws IOException {
+        exchange.getResponseHeaders().add("Content-Type", contentType);
+        exchange.sendResponseHeaders(status, body.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(body);
         }
     }
 
@@ -127,54 +121,62 @@ public final class WebHost implements AutoCloseable {
             throw new IllegalStateException("Front-end resource /web/index.html is missing");
         }
         if (Files.exists(target)) {
-            try (var walk = Files.walk(target)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-            }
+            deleteTree(target);
         }
         Files.createDirectories(target);
-
         if ("file".equals(index.getProtocol())) {
-            Path source = Path.of(index.toURI()).getParent();
-            try (var walk = Files.walk(source)) {
-                walk.forEach(path -> {
-                    try {
-                        Path destination = target.resolve(source.relativize(path).toString());
-                        if (Files.isDirectory(path)) {
-                            Files.createDirectories(destination);
-                        } else {
-                            Files.createDirectories(destination.getParent());
-                            Files.copy(path, destination, StandardCopyOption.REPLACE_EXISTING);
-                        }
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-            }
+            copyTree(Path.of(index.toURI()).getParent(), target);
         } else {
-            JarURLConnection connection = (JarURLConnection) index.openConnection();
-            try (JarFile jar = connection.getJarFile()) {
-                Enumeration<JarEntry> entries = jar.entries();
-                while (entries.hasMoreElements()) {
-                    JarEntry entry = entries.nextElement();
-                    if (!entry.getName().startsWith("web/") || entry.isDirectory()) {
-                        continue;
+            copyJarTree((JarURLConnection) index.openConnection(), target);
+        }
+        LOG.info("Extracted front-end to " + target);
+    }
+
+    private static void deleteTree(Path target) throws IOException {
+        try (var walk = Files.walk(target)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
+    }
+
+    private static void copyTree(Path source, Path target) throws IOException {
+        try (var walk = Files.walk(source)) {
+            walk.forEach(path -> {
+                try {
+                    Path destination = target.resolve(source.relativize(path).toString());
+                    if (Files.isDirectory(path)) {
+                        Files.createDirectories(destination);
+                    } else {
+                        Files.createDirectories(destination.getParent());
+                        Files.copy(path, destination, StandardCopyOption.REPLACE_EXISTING);
                     }
-                    String relative = entry.getName().substring("web/".length());
-                    Path destination = target.resolve(relative);
-                    Files.createDirectories(destination.getParent());
-                    try (InputStream in = jar.getInputStream(entry)) {
-                        Files.copy(in, destination, StandardCopyOption.REPLACE_EXISTING);
-                    }
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
+    }
+
+    private static void copyJarTree(JarURLConnection connection, Path target) throws IOException {
+        try (JarFile jar = connection.getJarFile()) {
+            Enumeration<JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                JarEntry entry = entries.nextElement();
+                if (!entry.getName().startsWith("web/") || entry.isDirectory()) {
+                    continue;
+                }
+                Path destination = target.resolve(entry.getName().substring("web/".length()));
+                Files.createDirectories(destination.getParent());
+                try (InputStream in = jar.getInputStream(entry)) {
+                    Files.copy(in, destination, StandardCopyOption.REPLACE_EXISTING);
                 }
             }
         }
-        LOG.info("Extracted front-end to " + target);
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.dac.threatdetector.core.model;
 
+import java.util.Locale;
+
 /**
  * Risk level assessed from local heuristic rules.
  *
@@ -8,23 +10,16 @@ package com.dac.threatdetector.core.model;
  * Rust enum and the compiler refuses any missing case in a switch expression.
  */
 public enum RiskLevel {
-    LOW("Low", "low"),
-    MEDIUM("Medium", "medium"),
-    HIGH("High", "high");
-
-    private final String label;
-    private final String wireValue;
-
-    RiskLevel(String label, String wireValue) {
-        this.label = label;
-        this.wireValue = wireValue;
-    }
+    LOW,
+    MEDIUM,
+    HIGH;
 
     public String label() {
-        return label;
+        String name = name();
+        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
     public String wireValue() {
-        return wireValue;
+        return name().toLowerCase(Locale.ROOT);
     }
 }

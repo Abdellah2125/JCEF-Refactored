@@ -13,6 +13,7 @@ import com.dac.threatdetector.core.service.Scorer;
 import com.dac.threatdetector.core.service.UrlInspector;
 import com.dac.threatdetector.core.service.UrlRules;
 import com.dac.threatdetector.core.service.Validator;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletionService;
@@ -33,6 +34,10 @@ public final class Engine {
 
     /** Minimum interval between progress updates sent to the UI. */
     public static final long PROGRESS_FLUSH_MS = 40;
+
+    /* Finished verdicts are pure functions of the validated input, so replaying
+       one is safe; the TTL only bounds staleness. Package-visible for tests. */
+    static final VerdictCache VERDICTS = new VerdictCache(1024, Duration.ofMinutes(10).toNanos());
 
     @FunctionalInterface
     interface ItemAnalyzer {
@@ -57,6 +62,12 @@ public final class Engine {
                     new Verdict.NotVerified(e.toNotVerifiedReason()), elapsedMs(start));
         }
 
+        String cacheKey = inputType + "\u0000" + clean;
+        Verdict cached = VERDICTS.get(cacheKey);
+        if (cached != null) {
+            return new ItemResult(id, inputType, request.content(), cached, elapsedMs(start));
+        }
+
         Verdict verdict;
         if (inputType == InputType.URL) {
             try {
@@ -69,6 +80,7 @@ public final class Engine {
             verdict = Scorer.scoreHits(MessageRules.evaluate(clean));
         }
 
+        VERDICTS.put(cacheKey, verdict);
         return new ItemResult(id, inputType, request.content(), verdict, elapsedMs(start));
     }
 
@@ -78,13 +90,11 @@ public final class Engine {
             CancellationToken cancelToken,
             int concurrencyLimit,
             long minItemDurationMs) throws ThreatException {
-        return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs, Engine::analyzeItem);
+        return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs,
+                Engine::analyzeItem);
     }
 
-    /**
-     * Package-private overload used by concurrency tests to inject an analyzer
-     * that can fail or block, while production always uses analyzeItem.
-     */
+    /** Package-private overload for tests that inject a failing/blocking analyzer. */
     static List<ItemResult> runBatch(
             List<CsvRowItem> items,
             EventSink sink,
@@ -105,32 +115,26 @@ public final class Engine {
                 if (cancelToken.isCancelled()) {
                     break;
                 }
-                Future<ItemResult> future = completion.submit(() -> {
+                futures.add(completion.submit(() -> {
                     boolean acquired = false;
                     try {
                         semaphore.acquire();
                         acquired = true;
 
-                        // Cancellation check 1: the item never started, so it is
-                        // not reported at all; the batch ends with fewer results.
+                        // The item never started, so it is not reported at all.
                         if (cancelToken.isCancelled()) {
                             return null;
                         }
 
                         sink.onItemStart(item.id(), item.content());
-
                         if (minItemDurationMs > 0) {
                             Thread.sleep(minItemDurationMs);
                         }
-
-                        // Cancellation check 2: between stages.
                         if (cancelToken.isCancelled()) {
                             return cancelledResult(item);
                         }
-
                         if (item.parseError() != null) {
-                            return new ItemResult(item.id(), item.inputType(), item.content(),
-                                    new Verdict.NotVerified(item.parseError()), 0);
+                            return notVerified(item, item.parseError());
                         }
 
                         AnalysisRequest request = new AnalysisRequest(
@@ -138,11 +142,9 @@ public final class Engine {
                         try {
                             return analyzer.analyze(request);
                         } catch (Throwable panic) {
-                            // Failure isolation: one bad item becomes a typed
-                            // NotVerified result; the rest of the batch survives.
-                            return new ItemResult(item.id(), item.inputType(), item.content(),
-                                    new Verdict.NotVerified(new NotVerifiedReason.ExecutionPanicked(
-                                            panicMessage(panic))), 0);
+                            // Isolation: one bad item becomes typed NotVerified.
+                            return notVerified(item, new NotVerifiedReason.ExecutionPanicked(
+                                    panicMessage(panic)));
                         }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
@@ -152,8 +154,7 @@ public final class Engine {
                             semaphore.release();
                         }
                     }
-                });
-                futures.add(future);
+                }));
                 submitted++;
             }
 
@@ -170,18 +171,15 @@ public final class Engine {
                     throw ThreatException.cancelled();
                 } catch (ExecutionException e) {
                     Throwable cause = e.getCause() == null ? e : e.getCause();
-                    result = new ItemResult("row-?", InputType.MESSAGE, "",
-                            new Verdict.NotVerified(new NotVerifiedReason.ExecutionPanicked(
-                                    panicMessage(cause))), 0);
+                    result = notVerified("row-?", InputType.MESSAGE, "",
+                            new NotVerifiedReason.ExecutionPanicked(panicMessage(cause)));
                 }
                 if (result == null) {
                     continue;
                 }
 
                 doneCount++;
-                long ts = System.currentTimeMillis();
-                IpcAnalysisResult ipc = result.toIpcShape(ts);
-                sink.onItemDone(ipc);
+                sink.onItemDone(result.toIpcShape(System.currentTimeMillis()));
                 allResults.add(result);
 
                 long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastFlush);
@@ -192,10 +190,8 @@ public final class Engine {
             }
 
             long finalTs = System.currentTimeMillis();
-            List<IpcAnalysisResult> finalIpcs = allResults.stream()
-                    .map(r -> r.toIpcShape(finalTs))
-                    .toList();
-            sink.onBatchDone(allResults.size(), finalIpcs);
+            sink.onBatchDone(allResults.size(),
+                    allResults.stream().map(r -> r.toIpcShape(finalTs)).toList());
             return allResults;
         } finally {
             executor.shutdown();
@@ -206,8 +202,16 @@ public final class Engine {
     }
 
     private static ItemResult cancelledResult(CsvRowItem item) {
-        return new ItemResult(item.id(), item.inputType(), item.content(),
-                new Verdict.NotVerified(new NotVerifiedReason.BatchCancelled()), 0);
+        return notVerified(item, new NotVerifiedReason.BatchCancelled());
+    }
+
+    private static ItemResult notVerified(CsvRowItem item, NotVerifiedReason reason) {
+        return notVerified(item.id(), item.inputType(), item.content(), reason);
+    }
+
+    private static ItemResult notVerified(
+            String id, InputType inputType, String content, NotVerifiedReason reason) {
+        return new ItemResult(id, inputType, content, new Verdict.NotVerified(reason), 0);
     }
 
     private static String panicMessage(Throwable error) {

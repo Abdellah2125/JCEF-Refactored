@@ -73,18 +73,21 @@ public final class JcefApp {
         CefAppBuilder builder = new CefAppBuilder();
 
         // Reuse the CEF bundle already unpacked by the first JCEF run; keep the
-        // browser profile in the app's own writable dir.
-        File installDir = new File(System.getProperty("user.home"), ".jcef");
+        // browser profile in the app's own writable dir. The packaged installer
+        // points td.jcef.dir at the bundle shipped next to the launcher.
+        File installDir = new File(System.getProperty("td.jcef.dir",
+                new File(System.getProperty("user.home"), ".jcef").getPath()));
         File dataDir = new File(System.getenv("LOCALAPPDATA"), "ThreatDetector/jcef/profile");
         installDir.mkdirs();
         dataDir.mkdirs();
         builder.setInstallDir(installDir);
+        if (System.getProperty("td.jcef.dir") != null) {
+            // Packaged installs ship the extracted CEF bundle; never download.
+            builder.setSkipInstallation(true);
+        }
 
         CefSettings settings = builder.getCefSettings();
-        String themeMarker = WindowsTheme.isDark()
-                .map(dark -> dark ? "TDSystemDark" : "TDSystemLight")
-                .orElse("TDSystemUnknown");
-        settings.user_agent = USER_AGENT + " " + themeMarker;
+        settings.user_agent = USER_AGENT + " " + WindowsTheme.userAgentMarker();
         settings.cache_path = dataDir.getAbsolutePath();
         settings.root_cache_path = dataDir.getAbsolutePath();
         settings.log_file = new File(dataDir, "cef.log").getAbsolutePath();

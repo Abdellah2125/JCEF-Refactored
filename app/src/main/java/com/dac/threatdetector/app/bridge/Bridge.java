@@ -1,15 +1,16 @@
 package com.dac.threatdetector.app.bridge;
 
+import com.dac.threatdetector.app.WindowsTheme;
 import com.dac.threatdetector.core.engine.BatchRegistry;
 import com.dac.threatdetector.core.engine.CancellationToken;
 import com.dac.threatdetector.core.engine.Engine;
+import com.dac.threatdetector.core.engine.EventSink;
 import com.dac.threatdetector.core.error.ThreatException;
 import com.dac.threatdetector.core.model.AnalysisRequest;
 import com.dac.threatdetector.core.model.InputType;
 import com.dac.threatdetector.core.model.IpcAnalysisResult;
 import com.dac.threatdetector.core.service.CsvParser;
 import com.dac.threatdetector.core.service.CsvParser.CsvRowItem;
-import com.dac.threatdetector.app.WindowsTheme;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
@@ -32,8 +33,8 @@ import java.util.logging.Logger;
  *
  * <p>call() runs on the host UI thread, parses the arguments, and hands all
  * real work to virtual threads. Replies and events go back through a bounded,
- * coalescing outbox that is drained on the UI thread with one
- * {@link BridgeHost#deliver(String)} call per chunk.
+ * coalescing outbox drained on the UI thread one {@link BridgeHost#deliver}
+ * call per chunk.
  */
 public final class Bridge implements AutoCloseable {
 
@@ -63,28 +64,24 @@ public final class Bridge implements AutoCloseable {
     private boolean deliveryScheduled;
     private int chunkEvents = 64;
 
-    /** Number of Java -> JavaScript delivery calls so far. */
+    public Bridge(BridgeHost host) {
+        this.host = host;
+    }
+
     public long scriptCount() {
         return scriptCount;
     }
 
-    /** Total nanoseconds spent inside the host's delivery call. */
     public long scriptNanos() {
         return scriptNanos;
     }
 
-    /** Coalesced progress events discarded because the outbox hit its cap. */
     public long droppedProgress() {
         return droppedProgress;
     }
 
-    /** Events actually handed to the page. */
     public long deliveredEvents() {
         return deliveredEvents;
-    }
-
-    public Bridge(BridgeHost host) {
-        this.host = host;
     }
 
     public void setPageReady(boolean ready) {
@@ -94,13 +91,14 @@ public final class Bridge implements AutoCloseable {
         }
     }
 
-    /**
-     * Marks the page as reachable for delivery. Called once per load, after the
-     * host has bound its JavaScript surface and (for JavaFX) the subscription
-     * set has been read from the shim.
-     */
+    /** Marks the page as reachable for delivery; called once per load. */
     public void attachPage() {
         deliveryReady = true;
+    }
+
+    /** Called from the shim on an internal link click, before the swap. */
+    public void navPrepare() {
+        host.navPrepare();
     }
 
     private void detach() {
@@ -112,7 +110,7 @@ public final class Bridge implements AutoCloseable {
         LOG.fine("Page detached; pending deliveries cleared");
     }
 
-    /** Called from the shim whenever an event gains or loses its last listener. */
+    /** Called from the shim when an event gains or loses its last listener. */
     public void subscribe(String name, boolean on) {
         if (name == null || name.isEmpty()) {
             return;
@@ -127,7 +125,8 @@ public final class Bridge implements AutoCloseable {
     /** Replaces the whole subscription set (JSON array, from __tdShim.__subs). */
     public void setSubscriptions(String jsonArray) {
         try {
-            JsonNode names = mapper.readTree(jsonArray == null || jsonArray.isBlank() ? "[]" : jsonArray);
+            JsonNode names = mapper.readTree(
+                    jsonArray == null || jsonArray.isBlank() ? "[]" : jsonArray);
             subscribed.clear();
             if (names != null && names.isArray()) {
                 for (JsonNode name : names) {
@@ -160,49 +159,47 @@ public final class Bridge implements AutoCloseable {
         }
     }
 
-    private void analyzeItem(String callId, JsonNode args) {
+    /** Command body that may fail; the wrapper turns any failure into a reject. */
+    @FunctionalInterface
+    private interface Command {
+        void run() throws Exception;
+    }
+
+    private void submit(String callId, Command command) {
         workers.submit(() -> {
             try {
-                JsonNode request = args.path("request");
-                if (!request.hasNonNull("content")) {
-                    reject(callId, "missing field `content`");
-                    return;
-                }
-                String id = request.hasNonNull("id") ? request.get("id").asText() : null;
-                String type = request.hasNonNull("inputType") ? request.get("inputType").asText() : null;
-                String content = request.get("content").asText();
-                IpcAnalysisResult result = Engine.analyzeItem(
-                        new AnalysisRequest(id, InputType.fromWire(type), content)).toIpcShape(nowMs());
-                resolve(callId, result);
+                command.run();
             } catch (Throwable error) {
                 reject(callId, message(error));
             }
+        });
+    }
+
+    private void analyzeItem(String callId, JsonNode args) {
+        submit(callId, () -> {
+            JsonNode request = args.path("request");
+            if (!request.hasNonNull("content")) {
+                reject(callId, "missing field `content`");
+                return;
+            }
+            String id = request.hasNonNull("id") ? request.get("id").asText() : null;
+            String type = request.hasNonNull("inputType") ? request.get("inputType").asText() : null;
+            IpcAnalysisResult result = Engine.analyzeItem(new AnalysisRequest(
+                    id, InputType.fromWire(type), request.get("content").asText()))
+                    .toIpcShape(nowMs());
+            resolve(callId, result);
         });
     }
 
     private void analyzeCsv(String callId, JsonNode args) {
-        workers.submit(() -> {
-            try {
-                String path = requireText(args, "path");
-                List<CsvRowItem> items = CsvParser.parseCsvFile(Path.of(path));
-                startBatch(callId, items, args.path("options"));
-            } catch (Throwable error) {
-                reject(callId, message(error));
-            }
-        });
+        submit(callId, () -> startBatch(callId,
+                CsvParser.parseCsvFile(Path.of(requireText(args, "path"))), args.path("options")));
     }
 
     private void analyzeCsvContent(String callId, JsonNode args) {
-        workers.submit(() -> {
-            try {
-                String name = requireText(args, "name");
-                String content = requireText(args, "content");
-                List<CsvRowItem> items = CsvParser.parseCsvText(name, content);
-                startBatch(callId, items, args.path("options"));
-            } catch (Throwable error) {
-                reject(callId, message(error));
-            }
-        });
+        submit(callId, () -> startBatch(callId,
+                CsvParser.parseCsvText(requireText(args, "name"), requireText(args, "content")),
+                args.path("options")));
     }
 
     private void startBatch(String callId, List<CsvRowItem> items, JsonNode options) {
@@ -210,22 +207,17 @@ public final class Bridge implements AutoCloseable {
         CancellationToken token = new CancellationToken();
         registry.insert(batchId, token);
 
-        long minItemDurationMs = options.path("minItemDurationMs").asLong(0);
+        long duration = Math.max(0, options.path("minItemDurationMs").asLong(0));
         int concurrency = options.path("concurrency").asInt(8);
         if (concurrency < 1) {
             concurrency = 8;
         }
-        concurrency = Math.min(concurrency, 32);
-
-        BridgeSink sink = new BridgeSink(this, batchId);
-        int total = items.size();
+        int limit = Math.min(concurrency, 32);
 
         // Queue the start reply first so the page knows the batch id before
         // any item event is delivered.
-        resolve(callId, new BatchStartInfo(batchId, total));
-
-        int limit = concurrency;
-        long duration = Math.max(0, minItemDurationMs);
+        resolve(callId, new BatchStartInfo(batchId, items.size()));
+        Sink sink = new Sink(batchId);
         workers.submit(() -> {
             try {
                 Engine.runBatch(items, sink, token, limit, duration);
@@ -238,14 +230,12 @@ public final class Bridge implements AutoCloseable {
     }
 
     private void cancelBatch(String callId, JsonNode args) {
-        String batchId = requireText(args, "batchId");
-        resolve(callId, registry.cancel(batchId));
+        resolve(callId, registry.cancel(requireText(args, "batchId")));
     }
 
     private void pickCsv(String callId) {
         try {
-            host.pickCsv(
-                    path -> resolve(callId, path),
+            host.pickCsv(path -> resolve(callId, path),
                     error -> reject(callId, message(error)));
         } catch (Throwable error) {
             reject(callId, message(error));
@@ -254,28 +244,22 @@ public final class Bridge implements AutoCloseable {
 
     /**
      * Windows app-mode theme for the page's matchMedia. Answered off the FX
-     * thread: dark=true/false, or dark=null when unknown (unsupported OS,
-     * registry read failed). The shim keeps its previous value when null.
+     * thread: dark=true/false, or dark=null when unknown. The shim keeps its
+     * previous value when null.
      */
     private void systemTheme(String callId) {
-        workers.submit(() -> {
-            try {
-                Optional<Boolean> dark = WindowsTheme.isDark();
-                Map<String, Object> payload = new LinkedHashMap<>();
-                payload.put("dark", dark.orElse(null));
-                payload.put("source", dark.isPresent() ? "registry" : "unavailable");
-                resolve(callId, payload);
-            } catch (Throwable error) {
-                reject(callId, message(error));
-            }
+        submit(callId, () -> {
+            Optional<Boolean> dark = WindowsTheme.isDark();
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("dark", dark.orElse(null));
+            payload.put("source", dark.isPresent() ? "registry" : "unavailable");
+            resolve(callId, payload);
         });
     }
 
     /**
-     * Emits one analysis:* event to the page. Safe from any thread.
-     *
-     * <p>Events with no listener are not serialized and never leave Java. That
-     * matters for `analysis:item-start`, which is emitted per item but has no
+     * Emits one analysis:* event to the page. Safe from any thread. Events with
+     * no listener are never serialized; item-start in particular has no
      * consumer in the dashboard.
      */
     public void emit(String name, Object payload) {
@@ -293,43 +277,38 @@ public final class Bridge implements AutoCloseable {
                 coalesceKey(name, payload));
     }
 
-    /**
-     * Progress is a snapshot of the batch counters, so only the latest value is
-     * useful. Results (item-done, batch-done) are never coalesced or dropped.
-     */
+    /** Progress is a snapshot, so only the latest value is useful. */
     private static String coalesceKey(String name, Object payload) {
         if ("analysis:progress".equals(name)) {
             return "progress";
         }
+        if ("analysis:item-start".equals(name)
+                && payload instanceof ItemStartEvent start && start.id() != null) {
+            return "item-start:" + start.id();
+        }
         if ("analysis:item-start".equals(name)) {
-            String id = payload instanceof BridgeSink.ItemStartEvent start && start.id() != null
-                    ? start.id() : "";
-            return "item-start:" + id;
+            return "item-start:";
         }
         return null;
     }
 
     private void resolve(String callId, Object payload) {
-        String json;
         try {
-            json = mapper.writeValueAsString(payload);
+            enqueue("{\"r\":" + jsString(callId) + ",\"v\":" + mapper.writeValueAsString(payload) + "}", null);
         } catch (Exception e) {
             reject(callId, "Could not serialize reply: " + message(e));
-            return;
         }
-        enqueue("{\"r\":" + jsString(callId) + ",\"v\":" + json + "}", null);
     }
 
     private void reject(String callId, String message) {
-        enqueue("{\"r\":" + jsString(callId) + ",\"e\":" + jsString(message == null ? "" : message) + "}", null);
+        enqueue("{\"r\":" + jsString(callId) + ",\"e\":"
+                + jsString(message == null ? "" : message) + "}", null);
     }
 
     /**
      * Adds one pre-serialized message to the outbox and schedules a drain.
-     *
-     * <p>The outbox is bounded. Above the cap only coalescable progress entries
-     * are discarded; replies and results keep queuing even if the page is slow,
-     * because losing one would corrupt the batch. The number dropped is logged.
+     * Above the cap only coalescable progress entries are discarded; replies
+     * and results keep queuing because losing one would corrupt the batch.
      */
     private void enqueue(String messageJson, String coalesceKey) {
         boolean schedule;
@@ -340,10 +319,7 @@ public final class Bridge implements AutoCloseable {
                 int before = outbox.size();
                 outbox.entrySet().removeIf(entry -> entry.getKey() instanceof String keyName
                         && (keyName.equals("progress") || keyName.startsWith("item-start:")));
-                int removed = before - outbox.size();
-                if (removed > 0) {
-                    droppedProgress += removed;
-                }
+                droppedProgress += before - outbox.size();
             }
             schedule = !deliveryScheduled && deliveryReady && pageReady.get();
             if (schedule) {
@@ -356,10 +332,9 @@ public final class Bridge implements AutoCloseable {
     }
 
     /**
-     * Sends at most {@code chunkEvents} messages in one host delivery call. The next
-     * chunk size follows the measured duration of this call, so a single
-     * FX-thread call stays near {@link #CHUNK_TARGET_MS} ms instead of blocking
-     * a whole pulse with a 500-event payload.
+     * Sends at most {@code chunkEvents} messages in one host delivery call. The
+     * next chunk size follows the measured duration, keeping one FX-thread call
+     * near {@link #CHUNK_TARGET_MS} ms instead of blocking a whole pulse.
      */
     private void deliverChunk() {
         List<String> batch = new ArrayList<>(Math.min(chunkEvents, 128));
@@ -378,19 +353,12 @@ public final class Bridge implements AutoCloseable {
         if (batch.isEmpty()) {
             return;
         }
-        StringBuilder json = new StringBuilder(batch.size() * 96 + 16).append('[');
-        for (int i = 0; i < batch.size(); i++) {
-            if (i > 0) {
-                json.append(',');
-            }
-            json.append(batch.get(i));
-        }
-        json.append(']');
+        String json = "[" + String.join(",", batch) + "]";
 
         long started = System.nanoTime();
         boolean ok = true;
         try {
-            host.deliver(json.toString());
+            host.deliver(json);
         } catch (Throwable error) {
             ok = false;
             LOG.log(Level.FINE, "JS delivery failed", error);
@@ -462,5 +430,47 @@ public final class Bridge implements AutoCloseable {
     }
 
     public record BatchStartInfo(String batchId, int total) {
+    }
+
+    public record ItemStartEvent(String id, String input) {
+    }
+
+    public record ItemDoneEvent(String input, IpcAnalysisResult result) {
+    }
+
+    public record ProgressEvent(String batchId, int done, int total, int pct) {
+    }
+
+    public record BatchDoneEvent(String batchId, int count, List<IpcAnalysisResult> results) {
+    }
+
+    /** EventSink that forwards engine callbacks to the active batch's page. */
+    private final class Sink implements EventSink {
+        private final String batchId;
+
+        Sink(String batchId) {
+            this.batchId = batchId;
+        }
+
+        @Override
+        public void onItemStart(String itemId, String content) {
+            emit("analysis:item-start", new ItemStartEvent(itemId, content));
+        }
+
+        @Override
+        public void onItemDone(IpcAnalysisResult result) {
+            emit("analysis:item-done", new ItemDoneEvent(result.input(), result));
+        }
+
+        @Override
+        public void onProgress(int done, int total) {
+            emit("analysis:progress",
+                    new ProgressEvent(batchId, done, total, total == 0 ? 0 : done * 100 / total));
+        }
+
+        @Override
+        public void onBatchDone(int count, List<IpcAnalysisResult> results) {
+            emit("analysis:batch-done", new BatchDoneEvent(batchId, count, results));
+        }
     }
 }

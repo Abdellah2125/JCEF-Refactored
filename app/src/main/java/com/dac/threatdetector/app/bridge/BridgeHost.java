@@ -19,4 +19,8 @@ public interface BridgeHost {
 
     /** Opens the CSV file picker; exactly one of the callbacks is invoked. */
     void pickCsv(Consumer<String> onPath, Consumer<Throwable> onError);
+
+    /** Called from the page just before an internal navigation starts. */
+    default void navPrepare() {
+    }
 }

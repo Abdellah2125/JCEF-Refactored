@@ -32,7 +32,8 @@ public final class UrlRules {
             return hits;
         }
         String hostLower = host.toLowerCase(Locale.ROOT);
-        boolean isIpHost = isIpv4(hostLower);
+        String[] hostParts = hostLower.split("\\.", -1);
+        boolean isIpHost = isIpv4(hostParts);
 
         if (isIpHost) {
             hits.add(new RuleHit("ip_host",
@@ -44,12 +45,9 @@ public final class UrlRules {
                     "Contains @ symbol in authority section (user credentials spoofing)", 4));
         }
 
-        if (!isIpHost) {
-            String[] parts = host.split("\\.", -1);
-            if (parts.length >= 4) {
-                hits.add(new RuleHit("nested_subdomains",
-                        "Multiple nested subdomains and misleading domain structure", 3));
-            }
+        if (!isIpHost && hostParts.length >= 4) {
+            hits.add(new RuleHit("nested_subdomains",
+                    "Multiple nested subdomains and misleading domain structure", 3));
         }
 
         int keywordHits = 0;
@@ -80,16 +78,8 @@ public final class UrlRules {
         }
 
         Integer port = url.port();
-        if (port != null) {
-            boolean standard = switch (url.scheme()) {
-                case "http", "ws" -> port == 80;
-                case "https", "wss" -> port == 443;
-                case "ftp" -> port == 21;
-                default -> false;
-            };
-            if (!standard) {
-                hits.add(new RuleHit("nonstandard_port", "Uses a non-standard network port", 1));
-            }
+        if (port != null && !UrlInspector.isDefaultPort(url.scheme(), port)) {
+            hits.add(new RuleHit("nonstandard_port", "Uses a non-standard network port", 1));
         }
 
         return hits;
@@ -104,8 +94,7 @@ public final class UrlRules {
         return false;
     }
 
-    private static boolean isIpv4(String host) {
-        String[] parts = host.split("\\.", -1);
+    private static boolean isIpv4(String[] parts) {
         if (parts.length != 4) {
             return false;
         }

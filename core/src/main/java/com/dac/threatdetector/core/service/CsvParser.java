@@ -16,10 +16,8 @@ import org.apache.commons.csv.CSVRecord;
 
 /**
  * Flexible CSV parser for batch analysis, translated from csv_parser.rs.
- *
- * <p>Recognizes two dialects: typed (id,input_type,content) and plain (first
- * column is the input). Bad rows become NotVerified items; only file-level
- * limits abort the whole file.
+ * Recognizes typed (id,input_type,content) and plain (first column) dialects;
+ * bad rows become NotVerified items, only file-level limits abort the file.
  */
 public final class CsvParser {
 
@@ -39,18 +37,6 @@ public final class CsvParser {
         PLAIN
     }
 
-    private sealed interface HeaderKind permits HeaderTyped, HeaderPlain, HeaderData {
-    }
-
-    private record HeaderTyped() implements HeaderKind {
-    }
-
-    private record HeaderPlain() implements HeaderKind {
-    }
-
-    private record HeaderData(Dialect dialect) implements HeaderKind {
-    }
-
     private CsvParser() {
     }
 
@@ -64,13 +50,7 @@ public final class CsvParser {
         } catch (IOException e) {
             throw ThreatException.io(String.valueOf(e.getMessage()));
         }
-        if (size == 0) {
-            throw ThreatException.csvFile("CSV file is empty");
-        }
-        if (size > MAX_CSV_SIZE) {
-            throw ThreatException.csvFile("CSV file size (" + size
-                    + " bytes) exceeds limit (" + MAX_CSV_SIZE + " bytes)");
-        }
+        ensureUsableCsv("", size);
         String text;
         try {
             text = Files.readString(path, StandardCharsets.UTF_8);
@@ -81,26 +61,30 @@ public final class CsvParser {
     }
 
     public static List<CsvRowItem> parseCsvText(String label, String text) throws ThreatException {
-        if (text == null || text.isEmpty()) {
-            throw ThreatException.csvFile("CSV file '" + label + "' is empty");
+        ensureUsableCsv(label, text == null ? 0 : text.getBytes(StandardCharsets.UTF_8).length);
+        return parseRows(label, text);
+    }
+
+    /** Shared empty/oversize gate; {@code label} is empty for file-based input. */
+    private static void ensureUsableCsv(String label, long size) throws ThreatException {
+        String named = label == null || label.isEmpty() ? "" : " '" + label + "'";
+        if (size == 0) {
+            throw ThreatException.csvFile("CSV file" + named + " is empty");
         }
-        long size = text.getBytes(StandardCharsets.UTF_8).length;
         if (size > MAX_CSV_SIZE) {
-            throw ThreatException.csvFile("CSV file '" + label + "' size (" + size
+            throw ThreatException.csvFile("CSV file" + named + " size (" + size
                     + " bytes) exceeds limit (" + MAX_CSV_SIZE + " bytes)");
         }
-        return parseRows(label, text);
     }
 
     private static List<CsvRowItem> parseRows(String label, String rawText) throws ThreatException {
         // Rust strip_prefix removes exactly one leading BOM.
         String text = rawText.startsWith("\uFEFF") ? rawText.substring(1) : rawText;
-        String[] lines = text.split("\n", -1);
         List<CsvRowItem> items = new ArrayList<>();
         Dialect dialect = null;
         int rowNum = 0;
 
-        for (String rawLine : lines) {
+        for (String rawLine : text.split("\n", -1)) {
             rowNum++;
             String line = rawLine.endsWith("\r")
                     ? rawLine.substring(0, rawLine.length() - 1)
@@ -110,19 +94,13 @@ public final class CsvParser {
                 continue;
             }
 
-            Dialect current = dialect;
-            if (current == null) {
-                HeaderKind kind = classifyHeader(trimmed);
-                if (kind instanceof HeaderTyped) {
-                    dialect = Dialect.TYPED;
+            if (dialect == null) {
+                Dialect header = headerDialect(trimmed);
+                if (header != null) {
+                    dialect = header;
                     continue;
                 }
-                if (kind instanceof HeaderPlain) {
-                    dialect = Dialect.PLAIN;
-                    continue;
-                }
-                current = ((HeaderData) kind).dialect();
-                dialect = current;
+                dialect = sniffDialect(trimmed);
             }
 
             if (items.size() >= MAX_CSV_ROWS) {
@@ -130,7 +108,7 @@ public final class CsvParser {
                         + "' has more than the maximum of " + MAX_CSV_ROWS + " data rows");
             }
 
-            CsvRowItem item = current == Dialect.TYPED
+            CsvRowItem item = dialect == Dialect.TYPED
                     ? parseTypedRow(trimmed, rowNum)
                     : parsePlainRow(trimmed, rowNum);
             if (item != null) {
@@ -144,38 +122,45 @@ public final class CsvParser {
         return items;
     }
 
-    private static HeaderKind classifyHeader(String line) {
+    /** Returns the dialect when {@code line} is a header row, otherwise null. */
+    private static Dialect headerDialect(String line) {
         String[] fields = line.split(",", -1);
-        String f0 = unquote(fields.length > 0 ? fields[0] : "").strip().toLowerCase(Locale.ROOT);
-        String f1 = unquote(fields.length > 1 ? fields[1] : "").strip().toLowerCase(Locale.ROOT);
+        String f0 = unquote(field0(fields, 0)).strip().toLowerCase(Locale.ROOT);
+        String f1 = unquote(field0(fields, 1)).strip().toLowerCase(Locale.ROOT);
         if ("input".equals(f0)) {
-            return new HeaderPlain();
+            return Dialect.PLAIN;
         }
         if ("input_type".equals(f1) || "type".equals(f1)) {
-            return new HeaderTyped();
+            return Dialect.TYPED;
         }
-        return new HeaderData(sniffDialect(line));
+        return null;
     }
 
     private static Dialect sniffDialect(String line) {
         String[] fields = line.split(",", -1);
-        String f1 = fields.length > 1 ? fields[1].strip().toUpperCase(Locale.ROOT) : "";
+        String f1 = field0(fields, 1).strip().toUpperCase(Locale.ROOT);
         return "URL".equals(f1) || "MESSAGE".equals(f1) ? Dialect.TYPED : Dialect.PLAIN;
+    }
+
+    private static String field0(String[] fields, int index) {
+        return index < fields.length ? fields[index] : "";
     }
 
     private static String unquote(String field) {
         String f = field.strip();
-        if (f.length() >= 2 && f.startsWith("\"") && f.endsWith("\"")) {
-            return f.substring(1, f.length() - 1);
-        }
-        return f;
+        return f.length() >= 2 && f.startsWith("\"") && f.endsWith("\"")
+                ? f.substring(1, f.length() - 1) : f;
+    }
+
+    private static CsvRowItem malformedRow(int rowNum) {
+        return new CsvRowItem("row-" + rowNum, InputType.MESSAGE, "", rowNum,
+                new NotVerifiedReason.InvalidCsvRow(rowNum, "Malformed CSV line"));
     }
 
     private static CsvRowItem parseTypedRow(String line, int rowNum) {
         List<String> fields = readRecord(line);
         if (fields == null) {
-            return new CsvRowItem("row-" + rowNum, InputType.MESSAGE, "", rowNum,
-                    new NotVerifiedReason.InvalidCsvRow(rowNum, "Malformed CSV line"));
+            return malformedRow(rowNum);
         }
         if (fields.isEmpty()) {
             return null;
@@ -200,8 +185,7 @@ public final class CsvParser {
     private static CsvRowItem parsePlainRow(String line, int rowNum) {
         List<String> fields = readRecord(line);
         if (fields == null) {
-            return new CsvRowItem("row-" + rowNum, InputType.MESSAGE, "", rowNum,
-                    new NotVerifiedReason.InvalidCsvRow(rowNum, "Malformed CSV line"));
+            return malformedRow(rowNum);
         }
         String content = field(fields, 0).strip();
         if (content.isEmpty()) {

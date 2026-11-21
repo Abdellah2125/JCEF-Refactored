@@ -1,18 +1,14 @@
 package com.dac.threatdetector.core.model;
 
+import java.util.Locale;
+
 /** Input classification, mirroring the Rust InputType enum. */
 public enum InputType {
-    URL("url"),
-    MESSAGE("message");
-
-    private final String wireValue;
-
-    InputType(String wireValue) {
-        this.wireValue = wireValue;
-    }
+    URL,
+    MESSAGE;
 
     public String wireValue() {
-        return wireValue;
+        return name().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -20,17 +16,19 @@ public enum InputType {
      * (including "URL" or " url ") as absent and falls back to auto-detection.
      */
     public static InputType fromWire(String raw) {
-        if ("url".equals(raw)) {
-            return URL;
+        if (raw == null) {
+            return null;
         }
-        if ("message".equals(raw)) {
-            return MESSAGE;
+        for (InputType type : values()) {
+            if (type.wireValue().equals(raw)) {
+                return type;
+            }
         }
         return null;
     }
 
     @Override
     public String toString() {
-        return wireValue;
+        return wireValue();
     }
 }

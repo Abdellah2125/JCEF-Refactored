@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.dac.threatdetector.core.model.AnalysisRequest;
 import com.dac.threatdetector.core.model.InputType;
 import com.dac.threatdetector.core.model.IpcAnalysisResult;
 import com.dac.threatdetector.core.model.ItemResult;

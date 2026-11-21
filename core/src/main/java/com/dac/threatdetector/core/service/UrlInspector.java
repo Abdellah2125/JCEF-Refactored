@@ -33,21 +33,16 @@ public final class UrlInspector {
 
     public static ParsedUrl parse(String raw) throws ThreatException {
         if (raw == null) {
-            throw ThreatException.malformedUrl("relative URL without a base");
+            throw malformed("relative URL without a base");
         }
         String text = raw.strip();
         int colon = schemeColon(text);
-        if (colon <= 0) {
-            throw ThreatException.malformedUrl("relative URL without a base");
+        if (colon <= 0 || !validScheme(text.substring(0, colon))) {
+            throw malformed("relative URL without a base");
         }
-        String scheme = text.substring(0, colon);
-        if (!isValidScheme(scheme)) {
-            throw ThreatException.malformedUrl("relative URL without a base");
-        }
-        scheme = scheme.toLowerCase(Locale.ROOT);
+        String scheme = text.substring(0, colon).toLowerCase(Locale.ROOT);
         String rest = text.substring(colon + 1);
-        boolean special = isSpecial(scheme);
-
+        boolean special = special(scheme);
         if (!rest.startsWith("//")) {
             if (!special) {
                 return new ParsedUrl(scheme, null, null, null, null, scheme + ":" + rest);
@@ -60,16 +55,15 @@ public final class UrlInspector {
         }
 
         String afterSlashes = rest.substring(2);
-        int end = firstOf(afterSlashes, '/', '?', '#');
+        int end = indexOfAny(afterSlashes, '/', '?', '#');
         String authority = end < 0 ? afterSlashes : afterSlashes.substring(0, end);
         String tail = end < 0 ? "" : afterSlashes.substring(end);
-
         if (authority.isEmpty()) {
             if (special && !"file".equals(scheme)) {
-                throw ThreatException.malformedUrl("empty host");
+                throw malformed("empty host");
             }
-            String path = normalizeTail(tail, special);
-            return new ParsedUrl(scheme, null, null, null, null, scheme + "://" + path);
+            return new ParsedUrl(scheme, null, null, null, null,
+                    scheme + "://" + normalizeTail(tail, special));
         }
 
         String userinfo = null;
@@ -78,15 +72,13 @@ public final class UrlInspector {
             userinfo = authority.substring(0, at);
             authority = authority.substring(at + 1);
         }
-        String username = null;
+        String username = userinfo;
         String password = null;
         if (userinfo != null) {
             int c = userinfo.indexOf(':');
             if (c >= 0) {
                 username = userinfo.substring(0, c);
                 password = userinfo.substring(c + 1);
-            } else {
-                username = userinfo;
             }
         }
 
@@ -95,46 +87,45 @@ public final class UrlInspector {
         if (authority.startsWith("[")) {
             int close = authority.indexOf(']');
             if (close < 0) {
-                throw ThreatException.malformedUrl("invalid IPv6 address");
+                throw malformed("invalid IPv6 address");
             }
             host = authority.substring(0, close + 1);
-            String after = authority.substring(close + 1);
-            if (!after.isEmpty()) {
-                if (!after.startsWith(":")) {
-                    throw ThreatException.malformedUrl("invalid IPv6 address");
+            String suffix = authority.substring(close + 1);
+            if (!suffix.isEmpty()) {
+                if (!suffix.startsWith(":")) {
+                    throw malformed("invalid IPv6 address");
                 }
-                port = parsePort(after.substring(1));
+                port = parsePort(suffix.substring(1));
             }
         } else {
             int c = authority.lastIndexOf(':');
-            if (c >= 0 && authority.indexOf(':') == c) {
+            if (c < 0) {
+                host = authority;
+            } else {
+                if (authority.indexOf(':') != c) {
+                    throw malformed("invalid IPv6 address");
+                }
                 host = authority.substring(0, c);
                 port = parsePort(authority.substring(c + 1));
-            } else if (c >= 0) {
-                throw ThreatException.malformedUrl("invalid IPv6 address");
-            } else {
-                host = authority;
             }
         }
 
         if (host.isEmpty()) {
             if (special && !"file".equals(scheme)) {
-                throw ThreatException.malformedUrl("empty host");
+                throw malformed("empty host");
             }
             host = null;
         } else {
             host = normalizeHost(host);
             if (host.isEmpty()) {
-                throw ThreatException.malformedUrl("empty host");
+                throw malformed("empty host");
             }
         }
-
-        if (port != null && port == defaultPort(scheme)) {
+        if (port != null && isDefaultPort(scheme, port)) {
             port = null;
         }
 
-        StringBuilder normalized = new StringBuilder();
-        normalized.append(scheme).append("://");
+        StringBuilder normalized = new StringBuilder(scheme).append("://");
         if (userinfo != null) {
             normalized.append(userinfo).append('@');
         }
@@ -146,6 +137,10 @@ public final class UrlInspector {
         }
         normalized.append(normalizeTail(tail, special));
         return new ParsedUrl(scheme, host, username, password, port, normalized.toString());
+    }
+
+    private static ThreatException malformed(String details) {
+        return ThreatException.malformedUrl(details);
     }
 
     private static int schemeColon(String text) {
@@ -161,7 +156,7 @@ public final class UrlInspector {
         return -1;
     }
 
-    private static boolean isValidScheme(String scheme) {
+    private static boolean validScheme(String scheme) {
         if (scheme.isEmpty() || !isAsciiAlpha(scheme.charAt(0))) {
             return false;
         }
@@ -178,7 +173,7 @@ public final class UrlInspector {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
     }
 
-    private static boolean isSpecial(String scheme) {
+    private static boolean special(String scheme) {
         return switch (scheme) {
             case "http", "https", "ws", "wss", "ftp", "file" -> true;
             default -> false;
@@ -194,47 +189,43 @@ public final class UrlInspector {
         };
     }
 
+    static boolean isDefaultPort(String scheme, int port) {
+        return port == defaultPort(scheme);
+    }
+
     private static int parsePort(String raw) throws ThreatException {
         if (raw.isEmpty()) {
-            throw ThreatException.malformedUrl("invalid port number");
+            throw malformed("invalid port number");
         }
         for (int i = 0; i < raw.length(); i++) {
             if (!Character.isDigit(raw.charAt(i))) {
-                throw ThreatException.malformedUrl("invalid port number");
+                throw malformed("invalid port number");
             }
         }
-        int value;
         try {
-            value = Integer.parseInt(raw);
+            int value = Integer.parseInt(raw);
+            if (value > 65535) {
+                throw malformed("invalid port number");
+            }
+            return value;
         } catch (NumberFormatException e) {
-            throw ThreatException.malformedUrl("invalid port number");
+            throw malformed("invalid port number");
         }
-        if (value > 65535) {
-            throw ThreatException.malformedUrl("invalid port number");
-        }
-        return value;
     }
 
     private static String normalizeHost(String host) throws ThreatException {
         for (int i = 0; i < host.length(); i++) {
             char c = host.charAt(i);
             if (Character.isWhitespace(c) || c == '/' || c == '?' || c == '#' || c == '@') {
-                throw ThreatException.malformedUrl("invalid domain character");
+                throw malformed("invalid domain character");
             }
         }
         String lower = host.toLowerCase(Locale.ROOT);
-        boolean ascii = true;
-        for (int i = 0; i < lower.length(); i++) {
-            if (lower.charAt(i) > 127) {
-                ascii = false;
-                break;
-            }
-        }
-        if (!ascii) {
+        if (lower.chars().anyMatch(c -> c > 127)) {
             try {
                 lower = IDN.toASCII(lower, IDN.ALLOW_UNASSIGNED);
             } catch (IllegalArgumentException e) {
-                throw ThreatException.malformedUrl("invalid international domain name");
+                throw malformed("invalid international domain name");
             }
         }
         return lower;
@@ -250,7 +241,7 @@ public final class UrlInspector {
         return (special ? "/" : "") + tail;
     }
 
-    private static int firstOf(String text, char a, char b, char c) {
+    private static int indexOfAny(String text, char a, char b, char c) {
         for (int i = 0; i < text.length(); i++) {
             char x = text.charAt(i);
             if (x == a || x == b || x == c) {
