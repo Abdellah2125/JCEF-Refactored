@@ -1,0 +1,126 @@
+{
+  "timestamp" : 1795071955741,
+  "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemDark",
+  "prefersColorSchemeSupported" : true,
+  "steps" : [ {
+    "tag" : "before",
+    "htmlAttributes" : {
+      "data-theme" : "light",
+      "data-bg" : "oled",
+      "data-accent" : "green",
+      "data-text" : "medium",
+      "data-density" : "comfortable",
+      "data-motion" : "reduced"
+    },
+    "localStorage" : {
+      "td.vs.light.low" : "#72ecb1",
+      "td.vs.light.high" : "#fc96a4",
+      "td.navStyle" : "contrast",
+      "td.vs.light.medium" : "#ffaf72",
+      "td.vs.light.unverified" : "#aab6c0",
+      "dac_settings" : "{\"theme\":\"light\",\"darkBg\":\"oled\",\"accent\":\"green\",\"textSize\":\"medium\",\"density\":\"comfortable\",\"reduceAnimations\":true,\"showHero\":true,\"sensitivity\":\"balanced\",\"detectors\":{\"httpInsecure\":true,\"urgentLanguage\":true,\"credentialRequests\":true,\"ipHostname\":true,\"shorteners\":true,\"lookalikes\":true},\"trustedDomains\":[\"google.com\",\"developer.mozilla.org\",\"github.com\"],\"blockedDomains\":[\"bank-security.example\",\"prize-claim.example\",\"secure-login.example\"],\"defaultInputMode\":\"single\",\"scanSpeed\":\"normal\",\"autoOpenDetails\":true,\"maxCsvEntries\":5000,\"resultTiming\":\"fixed\",\"saveHistory\":true,\"autoDeleteDays\":\"never\",\"maskSensitive\":false,\"notifyHighRisk\":true,\"soundAlert\":true,\"dailySummary\":false,\"timeFormat\":\"12h\"}",
+      "td.vs.dark.high" : "#ff4b50"
+    },
+    "storedTheme" : "light",
+    "matchMediaDark" : true,
+    "bodyBg" : "rgb(244, 247, 245)",
+    "bodyLuminance" : 0.9234719742451463,
+    "cardBg" : "rgb(255, 255, 255)",
+    "supports" : {
+      "color-mix" : true,
+      "container-queries" : true,
+      ":has" : false
+    },
+    "errors" : [ ]
+  }, {
+    "tag" : "after-dark",
+    "htmlAttributes" : {
+      "data-theme" : "dark",
+      "data-bg" : "oled",
+      "data-accent" : "green",
+      "data-text" : "medium",
+      "data-density" : "comfortable",
+      "data-motion" : "reduced"
+    },
+    "localStorage" : {
+      "td.vs.light.low" : "#72ecb1",
+      "td.vs.light.high" : "#fc96a4",
+      "td.navStyle" : "contrast",
+      "td.vs.light.medium" : "#ffaf72",
+      "td.vs.light.unverified" : "#aab6c0",
+      "dac_settings" : "{\"theme\":\"dark\",\"darkBg\":\"oled\",\"accent\":\"green\",\"textSize\":\"medium\",\"density\":\"comfortable\",\"reduceAnimations\":true,\"showHero\":true,\"sensitivity\":\"balanced\",\"detectors\":{\"httpInsecure\":true,\"urgentLanguage\":true,\"credentialRequests\":true,\"ipHostname\":true,\"shorteners\":true,\"lookalikes\":true},\"trustedDomains\":[\"google.com\",\"developer.mozilla.org\",\"github.com\"],\"blockedDomains\":[\"bank-security.example\",\"prize-claim.example\",\"secure-login.example\"],\"defaultInputMode\":\"single\",\"scanSpeed\":\"normal\",\"autoOpenDetails\":true,\"maxCsvEntries\":5000,\"resultTiming\":\"fixed\",\"saveHistory\":true,\"autoDeleteDays\":\"never\",\"maskSensitive\":false,\"notifyHighRisk\":true,\"soundAlert\":true,\"dailySummary\":false,\"timeFormat\":\"12h\"}",
+      "td.vs.dark.high" : "#ff4b50"
+    },
+    "storedTheme" : "dark",
+    "matchMediaDark" : true,
+    "bodyBg" : "rgb(0, 0, 0)",
+    "bodyLuminance" : 0,
+    "cardBg" : "rgb(14, 18, 13)",
+    "supports" : {
+      "color-mix" : true,
+      "container-queries" : true,
+      ":has" : false
+    },
+    "errors" : [ ]
+  }, {
+    "tag" : "after-light",
+    "htmlAttributes" : {
+      "data-theme" : "light",
+      "data-bg" : "oled",
+      "data-accent" : "green",
+      "data-text" : "medium",
+      "data-density" : "comfortable",
+      "data-motion" : "reduced"
+    },
+    "localStorage" : {
+      "td.vs.light.low" : "#72ecb1",
+      "td.vs.light.high" : "#fc96a4",
+      "td.navStyle" : "contrast",
+      "td.vs.light.medium" : "#ffaf72",
+      "td.vs.light.unverified" : "#aab6c0",
+      "dac_settings" : "{\"theme\":\"light\",\"darkBg\":\"oled\",\"accent\":\"green\",\"textSize\":\"medium\",\"density\":\"comfortable\",\"reduceAnimations\":true,\"showHero\":true,\"sensitivity\":\"balanced\",\"detectors\":{\"httpInsecure\":true,\"urgentLanguage\":true,\"credentialRequests\":true,\"ipHostname\":true,\"shorteners\":true,\"lookalikes\":true},\"trustedDomains\":[\"google.com\",\"developer.mozilla.org\",\"github.com\"],\"blockedDomains\":[\"bank-security.example\",\"prize-claim.example\",\"secure-login.example\"],\"defaultInputMode\":\"single\",\"scanSpeed\":\"normal\",\"autoOpenDetails\":true,\"maxCsvEntries\":5000,\"resultTiming\":\"fixed\",\"saveHistory\":true,\"autoDeleteDays\":\"never\",\"maskSensitive\":false,\"notifyHighRisk\":true,\"soundAlert\":true,\"dailySummary\":false,\"timeFormat\":\"12h\"}",
+      "td.vs.dark.high" : "#ff4b50"
+    },
+    "storedTheme" : "light",
+    "matchMediaDark" : true,
+    "bodyBg" : "rgb(244, 247, 245)",
+    "bodyLuminance" : 0.9234719742451463,
+    "cardBg" : "rgb(255, 255, 255)",
+    "supports" : {
+      "color-mix" : true,
+      "container-queries" : true,
+      ":has" : false
+    },
+    "errors" : [ ]
+  }, {
+    "tag" : "after-system",
+    "htmlAttributes" : {
+      "data-theme" : "dark",
+      "data-bg" : "oled",
+      "data-accent" : "green",
+      "data-text" : "medium",
+      "data-density" : "comfortable",
+      "data-motion" : "reduced"
+    },
+    "localStorage" : {
+      "td.vs.light.low" : "#72ecb1",
+      "td.vs.light.high" : "#fc96a4",
+      "td.navStyle" : "contrast",
+      "td.vs.light.medium" : "#ffaf72",
+      "td.vs.light.unverified" : "#aab6c0",
+      "dac_settings" : "{\"theme\":\"system\",\"darkBg\":\"oled\",\"accent\":\"green\",\"textSize\":\"medium\",\"density\":\"comfortable\",\"reduceAnimations\":true,\"showHero\":true,\"sensitivity\":\"balanced\",\"detectors\":{\"httpInsecure\":true,\"urgentLanguage\":true,\"credentialRequests\":true,\"ipHostname\":true,\"shorteners\":true,\"lookalikes\":true},\"trustedDomains\":[\"google.com\",\"developer.mozilla.org\",\"github.com\"],\"blockedDomains\":[\"bank-security.example\",\"prize-claim.example\",\"secure-login.example\"],\"defaultInputMode\":\"single\",\"scanSpeed\":\"normal\",\"autoOpenDetails\":true,\"maxCsvEntries\":5000,\"resultTiming\":\"fixed\",\"saveHistory\":true,\"autoDeleteDays\":\"never\",\"maskSensitive\":false,\"notifyHighRisk\":true,\"soundAlert\":true,\"dailySummary\":false,\"timeFormat\":\"12h\"}",
+      "td.vs.dark.high" : "#ff4b50"
+    },
+    "storedTheme" : "system",
+    "matchMediaDark" : true,
+    "bodyBg" : "rgb(0, 0, 0)",
+    "bodyLuminance" : 0,
+    "cardBg" : "rgb(14, 18, 13)",
+    "supports" : {
+      "color-mix" : true,
+      "container-queries" : true,
+      ":has" : false
+    },
+    "errors" : [ ]
+  } ]
+}

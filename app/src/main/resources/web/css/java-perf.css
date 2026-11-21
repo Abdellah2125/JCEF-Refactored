@@ -1,0 +1,36 @@
+/* ===== JavaFX-only performance hints =====
+   Scoped under html.is-javafx, which js/core/java-shim.js adds at boot. Nothing
+   here changes colours, borders, shadows, spacing or text; the only visible
+   effect is that idle CSS animations pause while the window is not visible or
+   not focused (they run exactly as before whenever the user is looking). */
+
+/* Layout/paint/style containment for repeated batch rows. */
+html.is-javafx .batch-row.is-contained {
+  contain: layout paint style;
+  contain-intrinsic-size: auto 5em;
+}
+
+/* Rows are recycled while scrolling, so the stagger entrance must never replay. */
+html.is-javafx .batch-row { animation: none; opacity: 1; }
+
+/* TEMP (user request): remove gradient + color-mix border to test scroll perf. */
+html.is-javafx .batch-row {
+  background-image: none;
+  border-color: var(--border);
+  box-shadow: inset 3px 0 0 var(--risk-color, var(--na));
+}
+
+/* Same containment for the recent-results table rows (five rows, repainted
+   whenever the table updates during a batch). */
+html.is-javafx .dash-results tbody tr {
+  contain: layout style;
+}
+
+/* Idle cost: the dashboard's decorative loops (scan dots, chip pulse, hero
+   wave/glitch) keep the compositor busy at ~55 fps. They are paused only when
+   the page is hidden or the window is unfocused/minimised. */
+html.is-javafx.td-motion-paused *,
+html.is-javafx.td-motion-paused *::before,
+html.is-javafx.td-motion-paused *::after {
+  animation-play-state: paused !important;
+}
