@@ -39,6 +39,14 @@ by the smoke/compat harness, name `Launcher` explicitly:
 java -cp app\target\threat-detector-java-1.0.0-all.jar com.dac.threatdetector.app.Launcher --smoke-test
 ```
 
+To check a packaged build end to end (one real analysis through the loaded
+page), run the launcher with `--verify-url`; it writes `%TEMP%\td-verify.json`
+and exits:
+
+```bat
+"Threat Detector.exe" --verify-url=http://example.com
+```
+
 ## Build the portable release
 
 ```bat

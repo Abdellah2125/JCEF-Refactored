@@ -1,7 +1,7 @@
 {
   "ok" : true,
-  "timestamp" : 1795281921436,
-  "durationMs" : 4027,
+  "timestamp" : 1795283435631,
+  "durationMs" : 7124,
   "dataset" : "C:\\Users\\ASUS Vivo\\AppData\\Roaming\\ThreatDetector\\testdata\\project_test_dataset.csv",
   "backend" : "tauri",
   "count" : 10,
@@ -11,7 +11,7 @@
     "High" : 4,
     "NotVerified" : 2
   },
-  "batchId" : "batch-1795281920672",
+  "batchId" : "batch-1795283434485",
   "error" : "",
   "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemDark",
   "window" : {
@@ -21,10 +21,10 @@
     "height" : 620.6666870117188,
     "insideVisualBounds" : true,
     "visualBounds" : {
-      "height" : 689.0,
-      "width" : 1280.0,
+      "minX" : 0.0,
       "minY" : 0.0,
-      "minX" : 0.0
+      "width" : 1280.0,
+      "height" : 689.0
     },
     "outputScaleX" : 1.5,
     "outputScaleY" : 1.5,
@@ -87,29 +87,8 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 15,
-    "ts" : 1795281920757
-  }, {
-    "id" : "5",
-    "inputType" : "url",
-    "input" : "http://www.example-news-blog.org/articles/guide.html",
-    "riskLevel" : "Medium",
-    "risk" : "medium",
-    "state" : "THREAT",
-    "score" : 30,
-    "status" : "verified",
-    "category" : "Medium Risk Suspicious Pattern",
-    "details" : "Uses unencrypted HTTP protocol",
-    "reasons" : [ "Uses unencrypted HTTP protocol" ],
-    "triggeredRules" : [ {
-      "id" : "http_protocol",
-      "description" : "Uses unencrypted HTTP protocol",
-      "points" : 2
-    } ],
-    "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
-    "error" : null,
-    "durationMs" : 15,
-    "ts" : 1795281920842
+    "durationMs" : 16,
+    "ts" : 1795283434585
   }, {
     "id" : "2",
     "inputType" : "url",
@@ -133,25 +112,8 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 15,
-    "ts" : 1795281920842
-  }, {
-    "id" : "1",
-    "inputType" : "url",
-    "input" : "https://www.example.edu/courses/cs302",
-    "riskLevel" : "Low",
-    "risk" : "low",
-    "state" : "SAFE",
-    "score" : 12,
-    "status" : "verified",
-    "category" : "Legitimate URL",
-    "details" : "Valid protocol and standard structure; clean inspection.",
-    "reasons" : [ "No suspicious heuristic patterns detected." ],
-    "triggeredRules" : [ ],
-    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
-    "error" : null,
-    "durationMs" : 15,
-    "ts" : 1795281920842
+    "durationMs" : 16,
+    "ts" : 1795283434713
   }, {
     "id" : "4",
     "inputType" : "url",
@@ -179,8 +141,67 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
+    "durationMs" : 16,
+    "ts" : 1795283434714
+  }, {
+    "id" : "5",
+    "inputType" : "url",
+    "input" : "http://www.example-news-blog.org/articles/guide.html",
+    "riskLevel" : "Medium",
+    "risk" : "medium",
+    "state" : "THREAT",
+    "score" : 30,
+    "status" : "verified",
+    "category" : "Medium Risk Suspicious Pattern",
+    "details" : "Uses unencrypted HTTP protocol",
+    "reasons" : [ "Uses unencrypted HTTP protocol" ],
+    "triggeredRules" : [ {
+      "id" : "http_protocol",
+      "description" : "Uses unencrypted HTTP protocol",
+      "points" : 2
+    } ],
+    "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
+    "error" : null,
     "durationMs" : 0,
-    "ts" : 1795281920844
+    "ts" : 1795283434715
+  }, {
+    "id" : "1",
+    "inputType" : "url",
+    "input" : "https://www.example.edu/courses/cs302",
+    "riskLevel" : "Low",
+    "risk" : "low",
+    "state" : "SAFE",
+    "score" : 12,
+    "status" : "verified",
+    "category" : "Legitimate URL",
+    "details" : "Valid protocol and standard structure; clean inspection.",
+    "reasons" : [ "No suspicious heuristic patterns detected." ],
+    "triggeredRules" : [ ],
+    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
+    "error" : null,
+    "durationMs" : 17,
+    "ts" : 1795283434716
+  }, {
+    "id" : "6",
+    "inputType" : "message",
+    "input" : "Your lab appointment is confirmed for tomorrow at 2:00 PM. Reply 1 to confirm.",
+    "riskLevel" : "Low",
+    "risk" : "low",
+    "state" : "SAFE",
+    "score" : 15,
+    "status" : "verified",
+    "category" : "Legitimate Message",
+    "details" : "Vague or unsolicited action request",
+    "reasons" : [ "Vague or unsolicited action request" ],
+    "triggeredRules" : [ {
+      "id" : "action_request",
+      "description" : "Vague or unsolicited action request",
+      "points" : 1
+    } ],
+    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
+    "error" : null,
+    "durationMs" : 3,
+    "ts" : 1795283434720
   }, {
     "id" : "8",
     "inputType" : "message",
@@ -204,29 +225,8 @@
     } ],
     "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
     "error" : null,
-    "durationMs" : 1,
-    "ts" : 1795281920844
-  }, {
-    "id" : "6",
-    "inputType" : "message",
-    "input" : "Your lab appointment is confirmed for tomorrow at 2:00 PM. Reply 1 to confirm.",
-    "riskLevel" : "Low",
-    "risk" : "low",
-    "state" : "SAFE",
-    "score" : 15,
-    "status" : "verified",
-    "category" : "Legitimate Message",
-    "details" : "Vague or unsolicited action request",
-    "reasons" : [ "Vague or unsolicited action request" ],
-    "triggeredRules" : [ {
-      "id" : "action_request",
-      "description" : "Vague or unsolicited action request",
-      "points" : 1
-    } ],
-    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
-    "error" : null,
-    "durationMs" : 2,
-    "ts" : 1795281920845
+    "durationMs" : 3,
+    "ts" : 1795283434721
   }, {
     "id" : "9",
     "inputType" : "url",
@@ -245,8 +245,28 @@
       "kind" : "MalformedUrl(\"relative URL without a base\")",
       "message" : "Malformed URL format: relative URL without a base"
     },
-    "durationMs" : 2,
-    "ts" : 1795281920845
+    "durationMs" : 3,
+    "ts" : 1795283434721
+  }, {
+    "id" : "10",
+    "inputType" : "message",
+    "input" : "",
+    "riskLevel" : "NotVerified",
+    "risk" : "unverified",
+    "state" : "NOT_VERIFIED",
+    "score" : null,
+    "status" : "not_verified",
+    "category" : "Not Verified",
+    "details" : "Input is empty",
+    "reasons" : [ "Input is empty" ],
+    "triggeredRules" : [ ],
+    "recommendation" : "Unable to complete inspection safely. Treat as untrusted and do not proceed.",
+    "error" : {
+      "kind" : "EmptyInput",
+      "message" : "Input is empty"
+    },
+    "durationMs" : 0,
+    "ts" : 1795283434722
   }, {
     "id" : "7",
     "inputType" : "message",
@@ -282,27 +302,7 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 2,
-    "ts" : 1795281920846
-  }, {
-    "id" : "10",
-    "inputType" : "message",
-    "input" : "",
-    "riskLevel" : "NotVerified",
-    "risk" : "unverified",
-    "state" : "NOT_VERIFIED",
-    "score" : null,
-    "status" : "not_verified",
-    "category" : "Not Verified",
-    "details" : "Input is empty",
-    "reasons" : [ "Input is empty" ],
-    "triggeredRules" : [ ],
-    "recommendation" : "Unable to complete inspection safely. Treat as untrusted and do not proceed.",
-    "error" : {
-      "kind" : "EmptyInput",
-      "message" : "Input is empty"
-    },
-    "durationMs" : 0,
-    "ts" : 1795281920846
+    "durationMs" : 4,
+    "ts" : 1795283434722
   } ]
 }

@@ -1,55 +1,81 @@
-# Port Report: Partner Backend Refactor to JCEF Version
+# Port Report: WebKit backend refactor -> JCEF edition
 
 ## Paths
-- WEBKIT_DIR: C:\Users\ASUS Vivo\Desktop\TD webkit refactored\source
-- BEFORE_DIR: C:\Users\ASUS Vivo\Desktop\DAC_Java
-- JCEF_DIR: C:\Users\ASUS Vivo\Desktop\JCEF Refactored
+- WEBKIT_DIR: `C:\Users\ASUS Vivo\Desktop\TD webkit refactored`
+- BEFORE_DIR: `C:\Users\ASUS Vivo\Desktop\DAC_Java`
+- JCEF_DIR: `C:\Users\ASUS Vivo\Desktop\JCEF Refactored`
 
-## Baseline (Step 1)
-- JCEF baseline: mvn verify passed (CHECKS PASSED, smoke count=10, Low=2/Medium=2/High=4/NotVerified=2)
-- run-checks.bat: CHECKS PASSED
+## Baseline vs final checks
+| Check | Baseline | Final |
+|---|---|---|
+| `mvn clean verify` | pass | pass |
+| `run-checks.bat` | CHECKS PASSED | CHECKS PASSED |
+| Smoke count | 10 | 10 |
+| Verdict levels | Low=2 Medium=2 High=4 NotVerified=2 | same |
+| JCEF launch | jar with `--jcef` | packaged exe, default |
 
-## Partner's Changes and Actions Taken
+## Final layout (JCEF_DIR)
+```
+Threat Detector.exe     jpackage launcher (main class JcefLauncher)
+app\                    ThreatDetector.jar, .cfg, icon.ico, jcef\ (CEF 135)
+runtime\                bundled Java 22 runtime
+setup\shortcuts.ps1     shortcut helper used by Install.cmd
+Install.cmd             creates Desktop/Start Menu shortcuts, starts the app
+Uninstall.cmd           removes app, shortcuts, saved settings
+README.txt              release notes
+source\                 full Maven project (same layout as WEBKIT source)
+```
 
-| File/Group | Change Type | Engine-Specific? | Decision | Result |
-|---|---|---|---|---|
-| core/* (all files) | simplified/refactored | No | COPY | Copied all from WEBKIT |
-| core/engine/VerdictCache.java | new | No | COPY | Copied |
-| core/test/.../VerdictCacheTest.java | new | No | COPY | Copied |
-| app/App.java | simplified | Yes (JavaFX) | PORT (copied, same engine) | Copied from WEBKIT |
-| app/AppExit.java | new | Yes (JavaFX) | PORT (copied, same engine) | Copied from WEBKIT |
-| app/Harness.java | new | No | COPY | Copied |
-| app/JcefApp.java | simplified | Yes (JCEF) | PORT | Applied style changes manually |
-| app/JcefLauncher.java | new | No | COPY | Copied |
-| app/WebHost.java | simplified | No | COPY | Copied |
-| app/WindowState.java | simplified | No (comments only) | COPY | Copied |
-| app/WindowStateTest.java | simplified | No | COPY | Copied |
-| app/WindowsTheme.java | simplified | No | COPY | Copied |
-| app/bridge/Bridge.java | simplified | No | COPY | Copied |
-| app/bridge/BridgeHost.java | simplified | Yes (interface) | PORT | Applied navPrepare default |
-| app/bridge/FxBridgeHost.java | simplified | Yes (JavaFX) | PORT | Applied navPrepare changes |
-| app/bridge/BridgeSink.java | deleted | No | SKIP (deleted) | Removed |
-| app/resources/harness/* | new | No | COPY | Copied 5 files |
-| app/resources/web/* | front-end | N/A | SKIP | Not modified per contract |
+## Source parity with WEBKIT
+- `source/core/src`: byte-identical.
+- `source/pom.xml`, `source/core/pom.xml`: identical.
+- `source/app/pom.xml`: identical except both `mainClass` entries point at
+  `JcefLauncher`.
+- `source/app/src`: identical except `JcefApp.java` (JCEF diagnostics +
+  `--verify-url`/devtools additions) and the four JCEF front-end files
+  `web/js/core/java-shim.js`, `web/js/components/virtualList.js`,
+  `web/js/pages/index.js`, `web/js/theme.js` (JCEF bridge/protocol versions).
+- `source/docs`, `LICENSE`, `tools/installer.iss`: synced from WEBKIT; the old
+  JCEF notes are kept under `source/docs/jcef/`.
+- Build-only differences: app poms point at `JcefLauncher`; `run-checks.bat`
+  invokes `Launcher` explicitly for smoke/compat.
 
-## JCEF-Specific Code Preserved
-- JcefApp.java: JCEF-specific changes applied (td.jcef.dir, skipInstallation, userAgentMarker)
-- JcefBridgeHost.java: kept as-is (uses JCEF CefBrowser API)
-- java-shim.js, index.html, etc.: kept as JCEF version (not copied from WEBKIT)
+## Release packaging
+- `jlink` image (`ALL-MODULE-PATH`, zip-6) + `jpackage` app-image:
+  name `Threat Detector`, input jar `ThreatDetector.jar`, main class
+  `com.dac.threatdetector.app.JcefLauncher`, icon from resources.
+- `app\Threat Detector.cfg` sets `app.mainclass=...JcefLauncher` and
+  `-Dtd.jcef.dir=$APPDIR\jcef`.
+- The 310 MB CEF bundle from `~\.jcef` ships in `app\jcef`; no download on
+  first start. `app` 362 MB, `runtime` 86 MB.
+- Inno Setup was not run (`iscc` not installed); `source\tools\installer.iss`
+  is present for a single-file installer later.
 
-## Baseline vs Final
-- Baseline: mvn verify CHECKS PASSED, smoke count=10, Low=2/Medium=2/High=4/NotVerified=2
-- Final: mvn verify CHECKS PASSED, smoke count=10, Low=2/Medium=2/High=4/NotVerified=2
-- JCEF app: launches successfully (PID 31848 running)
+## Packaged-app verification
+`Threat Detector.exe --verify-url=<url>` loads the real page, waits for
+`TD.services.analysis`, runs one analysis, writes `%TEMP%\td-verify.json`
+and exits:
+- `http://example.com` -> `riskLevel=Medium`, `score=30`, status `verified`,
+  reason "Uses unencrypted HTTP protocol".
+- `http://paypal-login.verify-account.tk/secure` -> `riskLevel=High`,
+  `score=75`, status `verified`, reasons "unencrypted HTTP" + "hostname
+  contains 3 suspicious keyword(s)".
+- Evidence in the payload: `readyState=complete`, page title
+  "Threat Detector - Dashboard", and 300 chars of rendered body text
+  (navigation, "Rendering engine: Chromium (JCEF)", form labels), proving the
+  JCEF page rendered and the bridge/core path works in the packaged app.
 
-## Skipped
-- Front-end resources (web/) per contract: not modified
-- poms: identical between JCEF and WEBKIT, no changes needed
-- docs: not updated (time constraint)
+## Notes / limits
+- A leftover `DAC_Java` JCEF instance was holding the shared CEF profile
+  (`%LOCALAPPDATA%\ThreatDetector\jcef\profile`), which produced a blank page
+  and blocked CDP. After stopping it, the packaged app loaded normally. Run
+  only one JCEF edition at a time.
+- `--devtools` (CDP on 9222) did not bind in this environment even with the
+  Chromium switch; verification used the DOM harness instead. The flag is
+  harmless and remains for future debugging.
+- Front-end behavior, command names and JSON shapes are unchanged.
 
 ## Commit
-- Last green commit: 6a7c397 "port partner refactor to JCEF version"
-- Tag: last-green
-
-## Run Command
-java -jar app\target\threat-detector-java-1.0.0-all.jar --jcef
+- Green commit and `last-green` tag: see `git log --oneline --decorate -1`.
+- Static checks: `cargo` checks do not apply (Java project); the Java gate is
+  `mvn verify` + `run-checks.bat`, both green.

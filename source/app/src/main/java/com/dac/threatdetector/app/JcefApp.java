@@ -20,6 +20,7 @@ import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.browser.CefMessageRouter;
 import org.cef.callback.CefQueryCallback;
+import org.cef.handler.CefDisplayHandlerAdapter;
 import org.cef.handler.CefLoadHandlerAdapter;
 import org.cef.handler.CefMessageRouterHandlerAdapter;
 import org.cef.network.CefRequest;
@@ -44,18 +45,29 @@ public final class JcefApp {
             + "(KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36 "
             + "ThreatDetectorJCEF";
 
+    /** True only for the opt-in {@code --verify-url} release check. */
+    private static volatile boolean verifyMode;
+
     private JcefApp() {
     }
 
     /** Entry point used by {@link Launcher} when {@code --jcef} is passed. */
     public static void start(String[] args) {
         boolean devtools = java.util.Arrays.asList(args).contains("--devtools");
+        String verifyUrl = null;
+        for (String arg : args) {
+            if (arg != null && arg.startsWith("--verify-url=")) {
+                verifyUrl = arg.substring("--verify-url=".length());
+            }
+        }
+        final String target = verifyUrl;
+        verifyMode = target != null;
         // Building the CEF runtime can extract/download ~100 MB on first run.
         // Do it off the EDT so the JVM never looks hung.
         Thread bootstrap = new Thread(() -> {
             try {
                 CefApp app = buildCefApp(devtools);
-                SwingUtilities.invokeLater(() -> showWindow(app));
+                SwingUtilities.invokeLater(() -> showWindow(app, target));
             } catch (Throwable error) {
                 error.printStackTrace();
                 SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
@@ -112,11 +124,14 @@ public final class JcefApp {
                 "--no-default-browser-check",
                 "--disable-sync",
                 "--disable-restore-session-state");
+        if (devtools) {
+            builder.addJcefArgs("--remote-debugging-port=9222");
+        }
 
         return builder.build();
     }
 
-    private static void showWindow(CefApp app) {
+    private static void showWindow(CefApp app, String verifyUrl) {
         try {
             WebHost host = WebHost.start();
             String url = host.baseUrl() + "index.html?jcef=1";
@@ -132,6 +147,18 @@ public final class JcefApp {
             ObjectMapper mapper = new ObjectMapper();
 
             CefClient client = app.createClient();
+            client.addDisplayHandler(new CefDisplayHandlerAdapter() {
+                @Override
+                public boolean onConsoleMessage(CefBrowser browser, CefSettings.LogSeverity level,
+                        String message, String source, int line) {
+                    if (level == CefSettings.LogSeverity.LOGSEVERITY_ERROR
+                            || level == CefSettings.LogSeverity.LOGSEVERITY_WARNING) {
+                        System.err.println("[jcef console] " + level + " " + source + ":" + line
+                                + " " + message);
+                    }
+                    return false;
+                }
+            });
             CefMessageRouter router = CefMessageRouter.create(
                     new QueryHandler(bridge, mapper));
             client.addMessageRouter(router);
@@ -160,6 +187,9 @@ public final class JcefApp {
                             + "window.__tdJavaBridge.sync(s.__subs());}catch(e){}})()",
                             browser.getURL(),
                             0);
+                    if (verifyUrl != null) {
+                        runVerification(browser, verifyUrl, mapper);
+                    }
                 }
             });
 
@@ -194,6 +224,64 @@ public final class JcefApp {
     }
 
     /**
+     * Opt-in release check ({@code --verify-url=...}): runs one analysis through
+     * the loaded page, writes the JSON result to a file and exits the process.
+     * Normal runs never touch this path.
+     */
+    private static void runVerification(CefBrowser browser, String url, ObjectMapper mapper) {
+        String quoted;
+        try {
+            quoted = mapper.writeValueAsString(url);
+        } catch (Exception error) {
+            System.err.println("VERIFY_SETUP_FAILED=" + error);
+            return;
+        }
+        String script =
+                "(function(){var tries=0;"
+                + "function send(o){try{window.cefQuery({request:JSON.stringify(o),"
+                + "persistent:false,onSuccess:function(){},onFailure:function(){}});}catch(e){}}"
+                + "function done(o){o.href=location.href;o.title=document.title;"
+                + "o.readyState=document.readyState;"
+                + "o.bodyText=String((document.body&&document.body.innerText)||'').slice(0,300);"
+                + "send({v:JSON.stringify(o)});}"
+                + "function run(){"
+                + "if(!(window.TD&&TD.services&&TD.services.analysis)){"
+                + "if(++tries<100){setTimeout(run,200);}"
+                + "else{done({ok:false,error:'TD.services.analysis missing'});}return;}"
+                + "TD.services.analysis.analyze(" + quoted
+                + ",{inputType:'url',timeoutMs:20000})"
+                + ".then(function(r){done({ok:true,result:r});})"
+                + ".catch(function(e){done({ok:false,error:String((e&&e.message)||e)});});}"
+                + "run();})()";
+        browser.executeJavaScript(script, browser.getURL(), 0);
+    }
+
+    /** Writes a verification payload and ends the process without CEF teardown stalls. */
+    private static void finishVerification(String payload) {
+        System.out.println("VERIFY_RESULT=" + payload);
+        System.out.flush();
+        String path = System.getProperty("td.verify.out",
+                new File(System.getProperty("java.io.tmpdir"), "td-verify.json").getPath());
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(path), payload,
+                    java.nio.charset.StandardCharsets.UTF_8);
+            System.out.println("VERIFY_FILE=" + path);
+        } catch (Exception error) {
+            System.err.println("VERIFY_WRITE_FAILED=" + error);
+        }
+        Thread exit = new Thread(() -> {
+            try {
+                Thread.sleep(600);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            Runtime.getRuntime().halt(0);
+        }, "verify-exit");
+        exit.setDaemon(true);
+        exit.start();
+    }
+
+    /**
      * Receives the same call/subscribe/sync envelopes the JavaFX bridge exposes
      * as JSObject members, and acknowledges them immediately. Actual replies are
      * delivered asynchronously by {@link Bridge} through the page shim.
@@ -222,6 +310,10 @@ public final class JcefApp {
                     bridge.subscribe(
                             message.path("s").asText(),
                             message.path("on").asBoolean(false));
+                } else if (message.hasNonNull("v")) {
+                    if (verifyMode) {
+                        finishVerification(message.path("v").asText());
+                    }
                 } else if (message.path("subs").isArray()) {
                     bridge.setSubscriptions(message.path("subs").toString());
                 }

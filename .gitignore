@@ -2,5 +2,6 @@
 /runtime/
 /jcef-bundle/
 /build-release/
+/source/build/
 /Threat Detector.exe
 *.log
