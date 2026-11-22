@@ -1,6 +1,10 @@
 package com.dac.threatdetector.app.bridge;
 
 import com.dac.threatdetector.app.WindowsTheme;
+import com.dac.threatdetector.core.ai.AiCommands;
+import com.dac.threatdetector.core.ai.AiService;
+import com.dac.threatdetector.core.ai.AiTransport;
+import com.dac.threatdetector.core.ai.AiTypes;
 import com.dac.threatdetector.core.engine.BatchRegistry;
 import com.dac.threatdetector.core.engine.CancellationToken;
 import com.dac.threatdetector.core.engine.Engine;
@@ -45,6 +49,7 @@ public final class Bridge implements AutoCloseable {
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private final BatchRegistry registry = new BatchRegistry();
     private final AtomicBoolean pageReady = new AtomicBoolean(false);
+    private final AiCommands ai;
 
     /* --perf diagnostics: FX-thread time spent inside the JS delivery call. */
     private volatile long scriptNanos;
@@ -65,7 +70,22 @@ public final class Bridge implements AutoCloseable {
     private int chunkEvents = 64;
 
     public Bridge(BridgeHost host) {
+        this(host, defaultAiConfigPath());
+    }
+
+    public Bridge(BridgeHost host, Path aiConfigPath) {
         this.host = host;
+        AiService aiService = new AiService(new AiTransport.JdkHttpTransport(), aiConfigPath);
+        this.ai = new AiCommands(aiService);
+    }
+
+    private static Path defaultAiConfigPath() {
+        String appData = System.getenv("APPDATA");
+        if (appData != null && !appData.isBlank()) {
+            return Path.of(appData, "Threat Detector", "ai-overview.json");
+        }
+        String home = System.getProperty("user.home", ".");
+        return Path.of(home, "Threat Detector", "ai-overview.json");
     }
 
     public long scriptCount() {
@@ -151,11 +171,17 @@ public final class Bridge implements AutoCloseable {
                 case "cancel_batch" -> cancelBatch(callId, args);
                 case "pick_csv" -> pickCsv(callId);
                 case "get_system_theme" -> systemTheme(callId);
+                case "ai_get_status" -> aiGetStatus(callId);
+                case "ai_save_settings" -> aiSaveSettings(callId, args);
+                case "ai_clear_key" -> aiClearKey(callId, args);
+                case "ai_test_connection" -> aiTestConnection(callId, args);
+                case "ai_list_models" -> aiListModels(callId, args);
+                case "ai_overview" -> aiOverview(callId, args);
                 default -> reject(callId, "Unknown command: " + command);
             }
         } catch (Throwable error) {
             LOG.log(Level.WARNING, "Bridge command failed: " + command, error);
-            reject(callId, message(error));
+            reject(callId, error);
         }
     }
 
@@ -170,7 +196,7 @@ public final class Bridge implements AutoCloseable {
             try {
                 command.run();
             } catch (Throwable error) {
-                reject(callId, message(error));
+                reject(callId, error);
             }
         });
     }
@@ -257,6 +283,47 @@ public final class Bridge implements AutoCloseable {
         });
     }
 
+    private void aiGetStatus(String callId) {
+        submit(callId, () -> resolve(callId, ai.aiGetStatus()));
+    }
+
+    private void aiSaveSettings(String callId, JsonNode args) {
+        submit(callId, () -> {
+            JsonNode patchNode = args == null ? null : args.get("patch");
+            AiTypes.SettingsPatch patch = patchNode == null || patchNode.isNull()
+                    ? new AiTypes.SettingsPatch(null, null, null, null, null)
+                    : mapper.convertValue(patchNode, AiTypes.SettingsPatch.class);
+            resolve(callId, ai.aiSaveSettings(patch));
+        });
+    }
+
+    private void aiClearKey(String callId, JsonNode args) {
+        submit(callId, () -> {
+            ai.aiClearKey(requireText(args, "provider"));
+            resolve(callId, null);
+        });
+    }
+
+    private void aiTestConnection(String callId, JsonNode args) {
+        submit(callId, () -> resolve(callId, ai.aiTestConnection(requireText(args, "provider"))));
+    }
+
+    private void aiListModels(String callId, JsonNode args) {
+        submit(callId, () -> resolve(callId, ai.aiListModels(requireText(args, "provider"))));
+    }
+
+    private void aiOverview(String callId, JsonNode args) {
+        submit(callId, () -> {
+            JsonNode requestNode = args == null ? null : args.get("request");
+            AiTypes.OverviewRequest request = requestNode == null || requestNode.isNull()
+                    ? new AiTypes.OverviewRequest(null, null)
+                    : new AiTypes.OverviewRequest(
+                            requestNode.hasNonNull("scope") ? requestNode.get("scope").asText() : null,
+                            requestNode.get("payload"));
+            resolve(callId, ai.aiOverview(request));
+        });
+    }
+
     /**
      * Emits one analysis:* event to the page. Safe from any thread. Events with
      * no listener are never serialized; item-start in particular has no
@@ -303,6 +370,19 @@ public final class Bridge implements AutoCloseable {
     private void reject(String callId, String message) {
         enqueue("{\"r\":" + jsString(callId) + ",\"e\":"
                 + jsString(message == null ? "" : message) + "}", null);
+    }
+
+    private void reject(String callId, Throwable error) {
+        if (error instanceof AiTypes.AiErrorException aiError) {
+            try {
+                String payload = mapper.writeValueAsString(aiError.body());
+                enqueue("{\"r\":" + jsString(callId) + ",\"e\":" + jsString(payload) + "}", null);
+                return;
+            } catch (Exception ignored) {
+                // Fall back to plain message below.
+            }
+        }
+        reject(callId, message(error));
     }
 
     /**

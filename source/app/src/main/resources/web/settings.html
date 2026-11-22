@@ -348,6 +348,142 @@
       </div>
     </section>
 
+    <!-- ===== Card: AI overview ===== -->
+    <section class="card set-card" aria-labelledby="hd-ai">
+      <div class="set-card-head">
+        <h2 class="card-title" id="hd-ai">AI overview</h2>
+        <p class="set-card-sub">An optional plain-English explanation of the scan. It is a secondary assessment and never changes the scanner verdict.</p>
+      </div>
+
+      <div class="set-field">
+        <span class="set-label" id="lb-aimode">When to use AI</span>
+        <div class="seg" id="set-aimode" data-seg role="radiogroup" aria-labelledby="lb-aimode">
+          <span class="seg__thumb" aria-hidden="true"></span>
+          <button type="button" class="seg__opt" role="radio" data-value="off" aria-checked="false" tabindex="-1">Off</button>
+          <button type="button" class="seg__opt" role="radio" data-value="click" aria-checked="false" tabindex="-1">On click</button>
+          <button type="button" class="seg__opt" role="radio" data-value="auto" aria-checked="true" tabindex="0">Automatic</button>
+        </div>
+        <p class="set-help">Automatic runs one overview after each scan or batch. On click waits for the button on the dashboard.</p>
+      </div>
+
+      <div class="set-field set-row">
+        <div class="row-main">
+          <span class="set-label" id="lb-ai-consent">Send scan data to an AI provider</span>
+          <p class="set-help" id="ai-consent-help">Sends the scanned link or message, the verdict, and rule reasons to the provider you choose. Keys stay on this device.</p>
+          <p class="set-help" id="ai-provider-status" aria-live="polite"></p>
+        </div>
+        <div class="switch-wrap">
+          <input type="checkbox" class="switch-input" id="ai-consent-input" aria-labelledby="lb-ai-consent" aria-describedby="ai-consent-help">
+          <label class="switch" for="ai-consent-input"><span class="switch-knob" aria-hidden="true"></span></label>
+        </div>
+      </div>
+
+      <div class="set-field">
+        <span class="set-label">Provider status</span>
+        <ul class="ai-provider-list" id="ai-provider-list" aria-live="polite"></ul>
+      </div>
+
+      <details class="ai-details" id="ai-details">
+        <summary class="ai-details-sum"><span class="ai-details-title">Configure providers</span><span class="ic ic--sm ai-details-chev" aria-hidden="true" data-lucide="chevron-down"></span></summary>
+        <div class="ai-details-body">
+          <p class="set-help ai-privacy">We never send API keys to any server except the provider you choose. Nothing is sent until you turn AI overview on.</p>
+
+          <div class="ai-provider-card" data-provider="groq">
+            <div class="ai-provider-head">
+              <div class="ai-provider-ident"><span class="ai-provider-name">Groq</span><span class="pill" id="ai-state-groq">No key</span></div>
+              <span class="ai-provider-hint" id="ai-hint-groq"></span>
+            </div>
+            <p class="set-help">Fastest free option. Good for quick scan overviews.</p>
+            <form class="ai-provider-form" id="ai-form-groq" novalidate>
+              <label class="set-label" for="ai-key-groq">API key</label>
+              <div class="ai-key-row">
+                <input class="text-input" id="ai-key-groq" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Groq key">
+                <button type="button" class="btn btn--secondary btn--sm ai-toggle-key" data-target="ai-key-groq" aria-controls="ai-key-groq" aria-pressed="false">Show</button>
+              </div>
+              <div class="ai-key-meta">
+                <a class="settings-ext-link" href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a key <span class="sr-only">(opens in a new tab)</span></a>
+              </div>
+              <label class="set-label" for="ai-model-groq">Model</label>
+              <div class="ai-model-row">
+                <select class="text-input" id="ai-model-groq" aria-describedby="ai-help-groq">
+                  <option value="">Auto (recommended)</option>
+                </select>
+                <button type="button" class="btn btn--secondary btn--sm ai-load-models" data-provider="groq" id="ai-models-groq">Load models</button>
+              </div>
+              <p class="set-help" id="ai-help-groq">Recommended: Auto. Saved keys are never shown again.</p>
+              <div class="ai-provider-actions">
+                <button type="submit" class="btn btn--primary btn--sm" id="ai-save-groq">Save key</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="ai-test-groq">Test connection</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="ai-remove-groq" hidden>Remove key</button>
+              </div>
+              <p class="ai-feedback" id="ai-feedback-groq" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <div class="ai-provider-card" data-provider="gemini">
+            <div class="ai-provider-head">
+              <div class="ai-provider-ident"><span class="ai-provider-name">Google Gemini</span><span class="pill" id="ai-state-gemini">No key</span></div>
+              <span class="ai-provider-hint" id="ai-hint-gemini"></span>
+            </div>
+            <p class="set-help">Reliable fallback with a generous free tier.</p>
+            <form class="ai-provider-form" id="ai-form-gemini" novalidate>
+              <label class="set-label" for="ai-key-gemini">API key</label>
+              <div class="ai-key-row">
+                <input class="text-input" id="ai-key-gemini" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Gemini key">
+                <button type="button" class="btn btn--secondary btn--sm ai-toggle-key" data-target="ai-key-gemini" aria-controls="ai-key-gemini" aria-pressed="false">Show</button>
+              </div>
+              <div class="ai-key-meta">
+                <a class="settings-ext-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Get a key <span class="sr-only">(opens in a new tab)</span></a>
+              </div>
+              <label class="set-label" for="ai-model-gemini">Model</label>
+              <div class="ai-model-row">
+                <select class="text-input" id="ai-model-gemini" aria-describedby="ai-help-gemini">
+                  <option value="">Auto (recommended)</option>
+                </select>
+                <button type="button" class="btn btn--secondary btn--sm ai-load-models" data-provider="gemini" id="ai-models-gemini">Load models</button>
+              </div>
+              <p class="set-help" id="ai-help-gemini">Recommended: Auto. Saved keys are never shown again.</p>
+              <div class="ai-provider-actions">
+                <button type="submit" class="btn btn--primary btn--sm" id="ai-save-gemini">Save key</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="ai-test-gemini">Test connection</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="ai-remove-gemini" hidden>Remove key</button>
+              </div>
+              <p class="ai-feedback" id="ai-feedback-gemini" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <div class="ai-provider-card" data-provider="custom">
+            <div class="ai-provider-head">
+              <div class="ai-provider-ident"><span class="ai-provider-name">Custom OpenAI-compatible</span><span class="pill" id="ai-state-custom">No key</span></div>
+              <span class="ai-provider-hint" id="ai-hint-custom"></span>
+            </div>
+            <p class="set-help">For a local or hosted endpoint that speaks the OpenAI chat API.</p>
+            <form class="ai-provider-form" id="ai-form-custom" novalidate>
+              <label class="set-label" for="ai-base-custom">Base URL</label>
+              <input class="text-input" id="ai-base-custom" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1">
+              <label class="set-label" for="ai-key-custom">API key</label>
+              <div class="ai-key-row">
+                <input class="text-input" id="ai-key-custom" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+                <button type="button" class="btn btn--secondary btn--sm ai-toggle-key" data-target="ai-key-custom" aria-controls="ai-key-custom" aria-pressed="false">Show</button>
+              </div>
+              <label class="set-label" for="ai-model-custom">Model (optional)</label>
+              <div class="ai-model-row">
+                <input class="text-input" id="ai-model-custom" type="text" autocomplete="off" spellcheck="false" placeholder="Leave blank to auto-detect">
+                <button type="button" class="btn btn--secondary btn--sm ai-load-models" data-provider="custom" id="ai-models-custom">Load models</button>
+              </div>
+              <p class="set-help" id="ai-help-custom">We call <code>/models</code> and <code>/chat/completions</code> under this base URL.</p>
+              <div class="ai-provider-actions">
+                <button type="submit" class="btn btn--primary btn--sm" id="ai-save-custom">Save</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="ai-test-custom">Test connection</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="ai-remove-custom" hidden>Remove key</button>
+              </div>
+              <p class="ai-feedback" id="ai-feedback-custom" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+      </details>
+    </section>
+
     <!-- ===== Card: Notifications ===== -->
     <section class="card set-card" aria-labelledby="hd-notifications">
       <div class="set-card-head">
@@ -415,6 +551,7 @@
 <script src="js/core/events.js"></script>
 <script src="js/services/bridge.js"></script>
 <script src="js/services/analysisService.js"></script>
+<script src="js/services/aiService.js"></script>
 <script src="js/components/verdictCard.js"></script>
 <script src="js/components/shadePicker.js"></script>
 <script src="js/features/motion-governor.js"></script>

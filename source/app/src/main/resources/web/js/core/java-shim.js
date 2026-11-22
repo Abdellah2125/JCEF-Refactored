@@ -259,7 +259,15 @@
     var p = pending[callId];
     if (!p) return;
     delete pending[callId];
-    p.reject(new Error(String(message === null || message === undefined ? "Java bridge error" : message)));
+    var text = String(message === null || message === undefined ? "Java bridge error" : message);
+    var err = new Error(text);
+    var obj = parseJson(text);
+    if (obj && typeof obj === "object" && typeof obj.code === "string") {
+      err.code = obj.code;
+      err.message = typeof obj.message === "string" ? obj.message : text;
+      if (typeof obj.retryAfterSeconds === "number") err.retryAfterSeconds = obj.retryAfterSeconds;
+    }
+    p.reject(err);
   }
 
   function deliverEvent(name, payload) {

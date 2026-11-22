@@ -273,6 +273,7 @@
 
   initTdSeg('set-speed', 'progressSpeed', 'Progress speed');
   initTdSeg('set-navstyle', 'navStyle', 'Navbar selected style');
+  initTdSeg('set-aimode', 'aiMode', 'AI mode');
 
   /* ---------- Task 4: navbar-style preview icons ----------
      The five .nav-preview__btn spans mirror the real navbar links in real order
@@ -1051,6 +1052,136 @@
   }
 
   /* ---------- initial render from persisted settings ---------- */
+
+  /* ==================== AI Overview (Settings) ==================== */
+  (function initAiSettings() {
+    var AI = (window.TD && TD.services && TD.services.ai) || null;
+    var PROVIDERS = ['groq', 'gemini', 'custom'];
+    var statusEl = $('ai-provider-status');
+    var consentInput = $('ai-consent-input');
+
+    function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ''; }
+    function aiToast(msg, type) { if (DAC.ui && typeof DAC.ui.toast === 'function') DAC.ui.toast(msg, { type: type || 'info', key: 'ai-settings', timeout: 4000 }); }
+    function normalizeErr(err) { return (AI && AI.normalizeError) ? AI.normalizeError(err) : { message: (err && err.message) || 'AI request failed.' }; }
+    function providerLabel(id) { return id === 'groq' ? 'Groq' : id === 'gemini' ? 'Gemini' : 'Custom provider'; }
+    function syncConsent(status) { if (consentInput) consentInput.checked = !!(status && (status.consentGiven !== undefined ? status.consentGiven : status.consent)); }
+
+    function syncProvider(id, info) {
+      var removeBtn = $('ai-remove-' + id);
+      var saveBtn = $('ai-save-' + id);
+      var testBtn = $('ai-test-' + id);
+      var modelEl = $('ai-model-' + id);
+      var baseEl = $('ai-base-' + id);
+      var configured = !!(info && (info.configured || info.hasKey));
+      if (removeBtn) removeBtn.hidden = !configured;
+      if (saveBtn) saveBtn.textContent = configured ? 'Update key' : (id === 'custom' ? 'Save' : 'Save key');
+      if (testBtn) testBtn.disabled = false;
+      if (modelEl && info && info.model) {
+        if (modelEl.tagName === 'SELECT') {
+          var found = false;
+          for (var i = 0; i < modelEl.options.length; i++) { if (modelEl.options[i].value === info.model) { found = true; break; } }
+          if (!found) { var opt = document.createElement('option'); opt.value = info.model; opt.textContent = info.model; modelEl.appendChild(opt); }
+          modelEl.value = info.model;
+        } else if (!modelEl.value) {
+          modelEl.value = info.model;
+        }
+      }
+      if (baseEl && info && info.baseUrl && !baseEl.value) baseEl.value = info.baseUrl;
+    }
+
+    function renderStatus(status) {
+      if (!status) return;
+      syncConsent(status);
+      var pmap = status.providers || {};
+      if (Array.isArray(pmap)) { var tmp={}; pmap.forEach(function(p){ if(p&&p.id) tmp[p.id]=p; }); pmap=tmp; }
+      PROVIDERS.forEach(function (id) { syncProvider(id, pmap[id] || null); });
+      var consent = (status.consentGiven !== undefined ? status.consentGiven : status.consent);
+      if (!consent) setStatus('AI is off until you allow sending scan data.');
+      else if (status.configuredProvider) {
+        var p = pmap[status.configuredProvider];
+        setStatus(providerLabel(status.configuredProvider) + ' ready' + (p && p.model ? ' (' + p.model + ')' : '') + '.');
+      } else {
+        var any = null; PROVIDERS.forEach(function(id){ if(!any && pmap[id] && (pmap[id].configured||pmap[id].hasKey)) any=id; });
+        if(any){ var p2=pmap[any]; setStatus(providerLabel(any)+' ready'+(p2&&p2.model?' ('+p2.model+')':'')+'.'); }
+        else setStatus('Consent granted. Add a provider key to enable AI Overview.');
+      }
+    }
+
+    function refresh() {
+      if (!AI) { setStatus('AI service unavailable.'); return Promise.resolve(); }
+      return AI.getStatus().then(renderStatus).catch(function (err) { setStatus(normalizeErr(err).message || 'Could not load AI status.'); });
+    }
+
+    if (consentInput) consentInput.addEventListener('change', function () {
+      if (!AI) return;
+      var want = !!consentInput.checked;
+      consentInput.disabled = true;
+      AI.saveSettings({ consent: want }).then(function (st) { renderStatus(st); aiToast(want ? 'AI data sharing enabled' : 'AI data sharing disabled', 'success'); })
+        .catch(function (err) { consentInput.checked = !want; aiToast(normalizeErr(err).message, 'error'); })
+        .finally(function () { consentInput.disabled = false; });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.ai-toggle-key'), function (btn) {
+      btn.addEventListener('click', function () {
+        var input = $(btn.getAttribute('data-target'));
+        if (!input) return;
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+    });
+
+    function modelValue(id) { var el = $('ai-model-' + id); return el ? String(el.value || '').trim() : ''; }
+    function keyValue(id) { var el = $('ai-key-' + id); var v = el ? String(el.value || '').trim() : ''; if (el) el.value = ''; return v; }
+
+    PROVIDERS.forEach(function (id) {
+      var saveBtn = $('ai-save-' + id), testBtn = $('ai-test-' + id), removeBtn = $('ai-remove-' + id);
+      if (saveBtn) saveBtn.addEventListener('click', function (e) {
+        e.preventDefault(); if (!AI) return;
+        var payload = { provider: id, model: modelValue(id) };
+        var key = keyValue(id); if (key) payload.apiKey = key;
+        if (id === 'custom') payload.baseUrl = String(($('ai-base-custom') && $('ai-base-custom').value) || '').trim();
+        saveBtn.disabled = true;
+        AI.saveSettings(payload).then(function (st) { renderStatus(st); aiToast(providerLabel(id) + ' settings saved', 'success'); })
+          .catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { saveBtn.disabled = false; });
+      });
+      if (testBtn) testBtn.addEventListener('click', function (e) {
+        e.preventDefault(); if (!AI) return;
+        testBtn.disabled = true;
+        AI.testConnection(id).then(function (res) { aiToast((res && res.ok ? 'Connection OK' : 'Connection failed') + (res && res.message ? ': ' + res.message : ''), res && res.ok ? 'success' : 'error'); return refresh(); })
+          .catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { testBtn.disabled = false; });
+      });
+      if (removeBtn) removeBtn.addEventListener('click', function (e) {
+        e.preventDefault(); if (!AI) return;
+        if (!window.confirm('Remove the saved key for ' + providerLabel(id) + '?')) return;
+        removeBtn.disabled = true;
+        AI.clearKey(id).then(function (st) { renderStatus(st); aiToast(providerLabel(id) + ' key removed', 'success'); })
+          .catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { removeBtn.disabled = false; });
+      });
+    });
+
+    ['groq','gemini'].forEach(function (id) {
+      var loadBtn = $('ai-models-' + id); if (!loadBtn) return;
+      loadBtn.addEventListener('click', function (e) {
+        e.preventDefault(); if (!AI) return; loadBtn.disabled = true;
+        AI.listModels(id).then(function (models) {
+          var sel = $('ai-model-' + id);
+          if (sel && sel.tagName === 'SELECT' && Array.isArray(models)) {
+            var current = sel.value; sel.innerHTML = '';
+            models.forEach(function (m) { var name = typeof m === 'string' ? m : (m && (m.id || m.name)); if (!name) return; var opt = document.createElement('option'); opt.value = name; opt.textContent = name; sel.appendChild(opt); });
+            if (current) sel.value = current;
+            aiToast(providerLabel(id) + ' models loaded', 'success');
+          }
+        }).catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { loadBtn.disabled = false; });
+      });
+    });
+
+    if (window.TDSettings && typeof TDSettings.onChange === 'function') {
+      TDSettings.onChange(function (e) { var d = e && e.detail; if (d && d.key === 'aiMode') refresh(); });
+    }
+    refresh();
+  })();
   syncEverything();
   syncDarkReveal();
 })();

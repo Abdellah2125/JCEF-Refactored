@@ -48,12 +48,18 @@
       tableBody = $('table-results-body'),
       summaryCard = $('summary-card'),
       reviewLink = $('summary-review');
+  var aiToggle = $('ai-toggle'), aiBack = $('ai-back'), aiClose = $('ai-close');
+  var aiLoading = $('ai-loading'), aiContent = $('ai-content'), aiError = $('ai-error');
+  var aiErrorMsg = $('ai-error-msg'), aiRetry = $('ai-retry');
+  var aiTitle = $('ai-title'), aiSummary = $('ai-summary'), aiExplain = $('ai-explain');
+  var aiTakeaways = $('ai-takeaways'), aiFindingList = $('ai-finding-list'), aiTips = $('ai-tips'), aiVia = $('ai-via');
 
   var stateEls = {};
   var stateDivs = statesWrap.querySelectorAll('.result-state');
   for (var i = 0; i < stateDivs.length; i++) stateEls[stateDivs[i].getAttribute('data-state')] = stateDivs[i];
 
   /* ---- module state ---- */
+  var sessionStart = Date.now();
   var curState = null,
       scanTimer = null, subTimer = null, batchTimer = null,
       scannerH = null, ringT = null, ringU = null, checkH = null,
@@ -136,6 +142,35 @@
     if (risk) panel.setAttribute('data-risk', risk);
     else panel.removeAttribute('data-risk');
   }
+
+  /* ============ AI OVERVIEW (Threat Summary card, pane 2) ============ */
+  var AI = (window.TD && TD.services && TD.services.ai) || null;
+  var aiStatus = null, aiAvailable = false, aiScan = null, aiToken = 0, aiView = 'idle', aiBatchSeq = 0;
+  var aiPaneSummary = summaryCard ? summaryCard.querySelector('.pane-summary') : null;
+  var aiPaneAiNode = $('ai-pane');
+
+  function aiMode() { try { return (window.TDSettings && TDSettings.get('aiMode')) || 'auto'; } catch (e) { return 'auto'; } }
+  function aiTrunc(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }
+  var AI_LEVEL = { high:{title:'High risk'}, medium:{title:'Medium risk'}, unverified:{title:'Not verified'}, low:{title:'Low risk'} };
+  function aiIcon(kind) { var g={tip:[{tag:'circle',cx:'12',cy:'12',r:'8.2'},{d:'m8.6 12.2 2.3 2.3 4.5-4.9'}]}; if(!window.DAC||typeof DAC.svgGlyph!=='function'||!g[kind]) return null; return DAC.svgGlyph(g[kind]); }
+  function aiSetView(v){ aiView=v; if(aiLoading) aiLoading.hidden=(v!=='loading'); if(aiError) aiError.hidden=(v!=='error'); if(aiContent) aiContent.hidden=(v!=='ready'); }
+  function aiShowButton(state){ if(!aiToggle) return; aiToggle.hidden=false; aiToggle.setAttribute('aria-expanded', summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai' ? 'true':'false'); if(state) aiToggle.setAttribute('data-state',state); }
+  function aiHideButton(){ if(aiToggle){ aiToggle.hidden=true; aiToggle.removeAttribute('data-state'); } if(aiBack) aiBack.hidden=true; if(aiClose) aiClose.hidden=true; }
+  function aiShowPane(){ if(!aiScan||!summaryCard) return; summaryCard.setAttribute('data-ai-pane','ai'); if(aiPaneSummary){ aiPaneSummary.setAttribute('inert',''); aiPaneSummary.setAttribute('aria-hidden','true'); } if(aiPaneAiNode){ aiPaneAiNode.removeAttribute('inert'); aiPaneAiNode.removeAttribute('aria-hidden'); } if(aiToggle) aiToggle.setAttribute('aria-expanded','true'); if(aiBack) aiBack.hidden=false; if(aiClose) aiClose.hidden=false; try{ aiTitle.focus({preventScroll:true}); }catch(e0){ if(aiTitle) aiTitle.focus(); } }
+  function aiShowSummary(focusBack){ if(!summaryCard) return; summaryCard.setAttribute('data-ai-pane','summary'); if(aiPaneAiNode){ aiPaneAiNode.setAttribute('inert',''); aiPaneAiNode.setAttribute('aria-hidden','true'); } if(aiPaneSummary){ aiPaneSummary.removeAttribute('inert'); aiPaneSummary.removeAttribute('aria-hidden'); } if(aiToggle) aiToggle.setAttribute('aria-expanded','false'); if(aiBack) aiBack.hidden=true; if(aiClose) aiClose.hidden=true; if(focusBack&&aiToggle){ try{ aiToggle.focus({preventScroll:true}); }catch(e1){ aiToggle.focus(); } } }
+  function aiReset(hideButton){ aiToken++; aiScan=null; aiSetView('idle'); if(aiTitle) aiTitle.textContent=''; if(aiSummary) aiSummary.textContent=''; if(aiExplain) aiExplain.textContent=''; if(aiFindingList) aiFindingList.textContent=''; if(aiTips) aiTips.textContent=''; if(aiVia) aiVia.textContent=''; if(summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(false); if(hideButton) aiHideButton(); }
+  function aiItemPayload(res){ var risk=(res.risk==='error')?'not_verified':res.risk; return { type: res.type==='message'?'message':'url', content: aiTrunc(res.input,600), riskLevel:risk, status:(res.status==='verified')?'verified':'not_verified', score:(typeof res.score==='number')?res.score:null, statusReason: aiTrunc(res.details,200), rules:(res.reasons||[]).slice(0,10).map(function(d,i){ return {id:'rule-'+(i+1), description: aiTrunc(d,120)}; }) }; }
+  function aiBatchPayload(total){ var c=counts||{}; var freq={}, order=[]; (batchRows||[]).forEach(function(r){ if(r.risk!=='medium'&&r.risk!=='high') return; (r.reasons||[]).forEach(function(x){ var k=String(x); if(!(k in freq)){freq[k]=0;order.push(k);} freq[k]++; }); }); var topRules=order.map(function(k){ return {id:'rule-'+aiTrunc(k,16), description: aiTrunc(k,120), count:freq[k]}; }).sort(function(a,b){return b.count-a.count;}).slice(0,5); var nv={}, nvOrder=[]; (batchRows||[]).forEach(function(r){ if(r.risk!=='unverified'&&r.risk!=='error') return; var d=aiTrunc(r.details||'This item could not be verified.',140); if(!(d in nv)){nv[d]=0;nvOrder.push(d);} nv[d]++; }); return { total:total, counts:{low:c.low||0,medium:c.medium||0,high:c.high||0,notVerified:(c.unverified||0)+(c.error||0)}, topRules:topRules, notVerifiedReasons:nvOrder.map(function(d){return {reason:d,count:nv[d]};}).slice(0,3) }; }
+  function aiRender(overview){ if(aiTitle) aiTitle.textContent=overview.headline||'Scan overview'; if(aiSummary) aiSummary.textContent=overview.summary||''; if(aiExplain) aiExplain.textContent=overview.explanation||''; if(aiFindingList) aiFindingList.textContent=''; var findings=(overview.findings||[]).slice(0,4); if(aiTakeaways) aiTakeaways.hidden=findings.length===0; findings.forEach(function(f){ var li=document.createElement('li'); li.className='ai-finding'; var level=(f&&AI_LEVEL[f.level])?f.level:'unverified'; li.setAttribute('data-level',level); var dot=document.createElement('span'); dot.className='ai-finding-dot'; dot.setAttribute('aria-hidden','true'); var body=document.createElement('div'); var strong=document.createElement('strong'); strong.textContent=(AI_LEVEL[level]?AI_LEVEL[level].title:level)+': '; body.appendChild(strong); body.appendChild(document.createTextNode(String((f&&f.text)||''))); li.appendChild(dot); li.appendChild(body); if(aiFindingList) aiFindingList.appendChild(li); }); if(aiTips) aiTips.textContent=''; (overview.tips||[]).slice(0,3).forEach(function(tip){ var li=document.createElement('li'); li.className='ai-tip'; var ico=document.createElement('span'); ico.className='ai-tip-ico'; ico.setAttribute('aria-hidden','true'); var glyph=aiIcon('tip'); if(glyph) ico.appendChild(glyph); var text=document.createElement('span'); text.textContent=String(tip); li.appendChild(ico); li.appendChild(text); if(aiTips) aiTips.appendChild(li); }); if(aiVia) aiVia.textContent=overview.provider?('AI: '+(overview.model?(overview.provider+' / '+overview.model):overview.provider)):''; aiSetView('ready'); }
+  function aiRun(){ if(!aiScan||!AI) return; var t=++aiToken; aiSetView('loading'); aiShowButton('loading'); AI.overview(aiScan).then(function(ov){ if(t!==aiToken) return; aiRender(ov); aiShowButton('ready'); }).catch(function(err){ if(t!==aiToken) return; var norm=(AI&&AI.normalizeError)?AI.normalizeError(err):{message:'The AI overview could not be loaded.'}; if(aiErrorMsg) aiErrorMsg.textContent=norm.message||'The AI overview could not be loaded.'; aiSetView('error'); aiShowButton('error'); }); }
+  function aiStartScanCall(makeScan){ if(!AI){ aiHideButton(); return; } aiReset(true); if(aiMode()==='off') return; var t=aiToken; AI.getStatus().then(function(st){ if(t!==aiToken) return; aiStatus=st; aiAvailable=!!(st&&st.available&&aiMode()!=='off'); if(!aiAvailable){ aiHideButton(); return; } aiScan=makeScan(); if(aiMode()==='auto'){ aiShowButton('loading'); aiRun(); } else { aiShowButton('ready'); } }).catch(function(){ aiAvailable=false; aiHideButton(); }); }
+  function aiStartForItem(res){ var run=scanRun; aiStartScanCall(function(){ return {scope:'item', payload:aiItemPayload(res), cacheKey:'item:'+run}; }); }
+  function aiStartForBatch(total){ aiBatchSeq++; var id=activeBatchId||('mock-batch-'+aiBatchSeq); aiStartScanCall(function(){ return {scope:'batch', payload:aiBatchPayload(total), cacheKey:'batch:'+id}; }); }
+  function aiOpen(){ if(!aiScan||!aiAvailable||aiMode()==='off') return; aiShowPane(); if(aiView==='ready'||aiView==='loading') return; aiRun(); }
+  if(aiToggle){ aiToggle.addEventListener('click', aiOpen); if(aiBack) aiBack.addEventListener('click', function(){ aiShowSummary(true); }); if(aiClose) aiClose.addEventListener('click', function(){ aiShowSummary(true); }); if(aiRetry) aiRetry.addEventListener('click', function(){ aiRun(); }); document.addEventListener('keydown', function(e){ if(e.key==='Escape' && summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(true); }); }
+  function aiRefreshAvailability(){ if(!AI){ aiHideButton(); return; } AI.getStatus().then(function(st){ aiStatus=st; aiAvailable=!!(st&&st.available&&aiMode()!=='off'); if(!aiAvailable){ aiHideButton(); if(summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(false); } else if(aiScan && summaryCard && summaryCard.getAttribute('data-ai-pane')!=='ai'){ aiShowButton(aiView==='error'?'error':(aiView==='loading'?'loading':'ready')); } }).catch(function(){ aiAvailable=false; aiHideButton(); }); }
+  if(window.TDSettings && typeof TDSettings.onChange==='function'){ TDSettings.onChange(function(e){ var d=e&&e.detail; if(!d||d.key!=='aiMode') return; if(d.value==='off'){ aiAvailable=false; aiHideButton(); if(summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(false); } else { aiRefreshAvailability(); } }); }
+
 
   /* ============ RESULT PANEL state machine ============ */
   function syncHeight() {
@@ -266,6 +301,7 @@
     presentResult(res);
     pushRow(res);
     updateSummary();
+    aiStartForItem(res);
     announce('Analysis complete — ' + (res.risk === 'low' ? 'no issues detected' : RISK_LABEL[res.risk]));
     if ((res.risk === 'medium' || res.risk === 'high') && S.get('autoOpenDetails') !== false && !reducedMotion()) {
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -455,44 +491,33 @@
     el.textContent = String(n);
   }
   function updateSummary() {
-    /* Definitions (kept in sync with docs/PROGRESS.md):
-       - one "scan" = one analyzed entry (a single input, or one CSV row);
-       - "Scans today" counts every entry analyzed since local midnight —
-         Not Verified and errored entries included, they were still analyzed;
-       - High/Medium risk count today's entries that were verified at that
-         risk level (Not Verified is neither — it was never risk-assessed);
-       - the window is "today" everywhere (the old last-10 slice under-counted
-         long batches); demo seed rows are excluded via history.userScans(). */
+    /* Session-scoped summary for dashboard (AI overview is per finished scan/batch). */
     var src = (DAC.history && typeof DAC.history.userScans === 'function') ? DAC.history.userScans()
             : (DAC.history && typeof DAC.history.all === 'function' ? DAC.history.all() : []);
-    var high = 0, med = 0, today = 0;
-    var midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-    var mt = midnight.getTime();
-    for (var j = 0; j < src.length; j++) {
-      var r = src[j];
-      if (r.ts >= mt) {
-        today++;
-        if (r.risk === 'high') high++;
-        else if (r.risk === 'medium') med++;
-      }
+    var high = 0, med = 0, total = 0;
+    for (var i = 0; i < src.length; i++) {
+      var sItem = src[i]; if (!sItem || sItem.ts < sessionStart) continue;
+      total++;
+      if (sItem.risk === 'high') high++;
+      else if (sItem.risk === 'medium') med++;
     }
-    var state, title, desc, href;
-    if (high > 0) { state = 'threat'; title = 'Threat detected'; desc = high + ' high-risk results today'; href = 'history.html#risk=high'; }
-    else if (med > 0) { state = 'caution'; title = 'Use caution'; desc = med + ' medium-risk results today'; href = 'history.html#risk=medium'; }
-    else { state = 'secure'; title = 'Your system is secure'; desc = 'No active threats detected'; href = 'history.html#risk=low'; }
-    var tEl = $('summary-state-title');
-    tEl.textContent = title;
-    tEl.setAttribute('data-state', state);
-    $('summary-state-desc').textContent = desc;
-    reviewLink.setAttribute('href', href);
-    shieldH = destroyVisual(shieldH);
-    if (typeof V.shield === 'function') shieldH = V.shield($('vis-shield-summary'), state);
-    countUpEl($('stat-today'), today);
-    countUpEl($('stat-high'), high);
-    countUpEl($('stat-medium'), med);
+    $('stat-today').textContent = String(total);
+    $('stat-high').textContent = String(high);
+    $('stat-medium').textContent = String(med);
+    var state, title, desc, reviewHref;
+    if (high > 0) { state = 'threat'; title = 'Threats detected'; desc = high + ' high-risk ' + (high === 1 ? 'result' : 'results') + ' this session'; reviewHref = 'history.html#risk=high'; }
+    else if (med > 0) { state = 'caution'; title = 'Caution advised'; desc = med + ' medium-risk ' + (med === 1 ? 'result' : 'results') + ' this session'; reviewHref = 'history.html#risk=medium'; }
+    else { state = 'secure'; title = 'Your system is secure'; desc = 'No active threats detected'; reviewHref = 'history.html#risk=low'; }
+    var titleEl = $('summary-state-title');
+    var descEl = $('summary-state-desc');
+    if (titleEl) { titleEl.textContent = title; titleEl.setAttribute('data-state', state); }
+    if (descEl) descEl.textContent = desc;
+    if (reviewLink) reviewLink.setAttribute('href', reviewHref);
+    if (shieldH && typeof shieldH.set === 'function') { shieldH.set(state === 'threat' ? 'threat' : state === 'caution' ? 'warn' : 'secure'); }
   }
   summaryCard.addEventListener('click', function (e) {
-    if (e.target && e.target.closest && e.target.closest('a')) return; /* link clicks navigate natively */
+    if (e.target && e.target.closest && e.target.closest('a,button')) return;
+    if (summaryCard.getAttribute('data-ai-pane') === 'ai') return;
     var href = reviewLink.getAttribute('href');
     if (href) window.location.href = href;
   });
@@ -654,7 +679,8 @@
     }, 250);
     batchActive = true;
     batchEntries = entries;
-    cancelRequested = false; /* this run has not been asked to cancel */
+    cancelRequested = false;
+    aiReset(true);
     counts = { low: 0, medium: 0, high: 0, unverified: 0, error: 0 };
     batchRows = []; /* [T2b] fresh verdict list per batch */
     setBusy(true);
@@ -681,11 +707,11 @@
     batchEntries = null;
     setBusy(false);
     updateSummary();
-    /* compact risk tally (replaces the old count-pill list) */
+    aiStartForBatch(total);
     if (batchTallyEl) { batchTallyEl.textContent = ''; }
     renderTally(counts);
     $('batch-meta').textContent = total + ' entries analyzed';
-    renderBatchRows(); /* [T2b] scrollable per-row verdicts, file order */
+    renderBatchRows();
     setState('batch');
     /* progress bar hit 100%: bring the verdict card into view (same double-rAF
        settle-then-scroll pattern the scan start uses; reduced motion = instant) */
