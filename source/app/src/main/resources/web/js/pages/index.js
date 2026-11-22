@@ -47,12 +47,28 @@
       scanCount = $('scan-progress-count'),
       tableBody = $('table-results-body'),
       summaryCard = $('summary-card'),
-      reviewLink = $('summary-review');
-  var aiToggle = $('ai-toggle'), aiBack = $('ai-back'), aiClose = $('ai-close');
-  var aiLoading = $('ai-loading'), aiContent = $('ai-content'), aiError = $('ai-error');
-  var aiErrorMsg = $('ai-error-msg'), aiRetry = $('ai-retry');
-  var aiTitle = $('ai-title'), aiSummary = $('ai-summary'), aiExplain = $('ai-explain');
-  var aiTakeaways = $('ai-takeaways'), aiFindingList = $('ai-finding-list'), aiTips = $('ai-tips'), aiVia = $('ai-via');
+      reviewLink = $('summary-review'),
+      aiPaneSummary = summaryCard.querySelector('[data-pane="summary"]'),
+      aiPaneAi = summaryCard.querySelector('[data-pane="ai"]'),
+      aiOpenBtn = $('btn-ai-open'),
+      aiDot = $('ai-dot'),
+      aiBackBtn = $('btn-ai-back'),
+      aiCloseBtn = $('btn-ai-close'),
+      aiAbout = $('ai-about'),
+      aiLoading = $('ai-loading'),
+      aiErrorBox = $('ai-error'),
+      aiErrorMsg = $('ai-error-msg'),
+      aiContent = $('ai-content'),
+      aiHeadline = $('ai-headline'),
+      aiFindings = $('ai-findings'),
+      aiMoreBtn = $('btn-ai-more'),
+      aiMoreLabel = $('ai-more-label'),
+      aiDetails = $('ai-details'),
+      aiExplanation = $('ai-explanation'),
+      aiTips = $('ai-tips'),
+      aiVia = $('ai-via'),
+      aiRetryBtn = $('btn-ai-retry'),
+      aiTitle = $('ai-title');
 
   var stateEls = {};
   var stateDivs = statesWrap.querySelectorAll('.result-state');
@@ -66,6 +82,9 @@
       shieldH = null,
       batchActive = false, batchEntries = null,
       latestProgress = null, batchUiTimer = null,
+      /* [perf] the 250 ms timer paints the latest progress; the flag lets the
+         first event paint immediately instead of waiting for the first tick. */
+      batchUiPainted = false,
       counts = null, activeMode = 'single', lastRes = null, scanRun = 0,
       /* Batch identity (T2a staleness guards): batchId from the backend's start
          reply filters progress/done events of an OLD batch; cancelRequested lets
@@ -143,35 +162,6 @@
     else panel.removeAttribute('data-risk');
   }
 
-  /* ============ AI OVERVIEW (Threat Summary card, pane 2) ============ */
-  var AI = (window.TD && TD.services && TD.services.ai) || null;
-  var aiStatus = null, aiAvailable = false, aiScan = null, aiToken = 0, aiView = 'idle', aiBatchSeq = 0;
-  var aiPaneSummary = summaryCard ? summaryCard.querySelector('.pane-summary') : null;
-  var aiPaneAiNode = $('ai-pane');
-
-  function aiMode() { try { return (window.TDSettings && TDSettings.get('aiMode')) || 'auto'; } catch (e) { return 'auto'; } }
-  function aiTrunc(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }
-  var AI_LEVEL = { high:{title:'High risk'}, medium:{title:'Medium risk'}, unverified:{title:'Not verified'}, low:{title:'Low risk'} };
-  function aiIcon(kind) { var g={tip:[{tag:'circle',cx:'12',cy:'12',r:'8.2'},{d:'m8.6 12.2 2.3 2.3 4.5-4.9'}]}; if(!window.DAC||typeof DAC.svgGlyph!=='function'||!g[kind]) return null; return DAC.svgGlyph(g[kind]); }
-  function aiSetView(v){ aiView=v; if(aiLoading) aiLoading.hidden=(v!=='loading'); if(aiError) aiError.hidden=(v!=='error'); if(aiContent) aiContent.hidden=(v!=='ready'); }
-  function aiShowButton(state){ if(!aiToggle) return; aiToggle.hidden=false; aiToggle.setAttribute('aria-expanded', summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai' ? 'true':'false'); if(state) aiToggle.setAttribute('data-state',state); }
-  function aiHideButton(){ if(aiToggle){ aiToggle.hidden=true; aiToggle.removeAttribute('data-state'); } if(aiBack) aiBack.hidden=true; if(aiClose) aiClose.hidden=true; }
-  function aiShowPane(){ if(!aiScan||!summaryCard) return; summaryCard.setAttribute('data-ai-pane','ai'); if(aiPaneSummary){ aiPaneSummary.setAttribute('inert',''); aiPaneSummary.setAttribute('aria-hidden','true'); } if(aiPaneAiNode){ aiPaneAiNode.removeAttribute('inert'); aiPaneAiNode.removeAttribute('aria-hidden'); } if(aiToggle) aiToggle.setAttribute('aria-expanded','true'); if(aiBack) aiBack.hidden=false; if(aiClose) aiClose.hidden=false; try{ aiTitle.focus({preventScroll:true}); }catch(e0){ if(aiTitle) aiTitle.focus(); } }
-  function aiShowSummary(focusBack){ if(!summaryCard) return; summaryCard.setAttribute('data-ai-pane','summary'); if(aiPaneAiNode){ aiPaneAiNode.setAttribute('inert',''); aiPaneAiNode.setAttribute('aria-hidden','true'); } if(aiPaneSummary){ aiPaneSummary.removeAttribute('inert'); aiPaneSummary.removeAttribute('aria-hidden'); } if(aiToggle) aiToggle.setAttribute('aria-expanded','false'); if(aiBack) aiBack.hidden=true; if(aiClose) aiClose.hidden=true; if(focusBack&&aiToggle){ try{ aiToggle.focus({preventScroll:true}); }catch(e1){ aiToggle.focus(); } } }
-  function aiReset(hideButton){ aiToken++; aiScan=null; aiSetView('idle'); if(aiTitle) aiTitle.textContent=''; if(aiSummary) aiSummary.textContent=''; if(aiExplain) aiExplain.textContent=''; if(aiFindingList) aiFindingList.textContent=''; if(aiTips) aiTips.textContent=''; if(aiVia) aiVia.textContent=''; if(summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(false); if(hideButton) aiHideButton(); }
-  function aiItemPayload(res){ var risk=(res.risk==='error')?'not_verified':res.risk; return { type: res.type==='message'?'message':'url', content: aiTrunc(res.input,600), riskLevel:risk, status:(res.status==='verified')?'verified':'not_verified', score:(typeof res.score==='number')?res.score:null, statusReason: aiTrunc(res.details,200), rules:(res.reasons||[]).slice(0,10).map(function(d,i){ return {id:'rule-'+(i+1), description: aiTrunc(d,120)}; }) }; }
-  function aiBatchPayload(total){ var c=counts||{}; var freq={}, order=[]; (batchRows||[]).forEach(function(r){ if(r.risk!=='medium'&&r.risk!=='high') return; (r.reasons||[]).forEach(function(x){ var k=String(x); if(!(k in freq)){freq[k]=0;order.push(k);} freq[k]++; }); }); var topRules=order.map(function(k){ return {id:'rule-'+aiTrunc(k,16), description: aiTrunc(k,120), count:freq[k]}; }).sort(function(a,b){return b.count-a.count;}).slice(0,5); var nv={}, nvOrder=[]; (batchRows||[]).forEach(function(r){ if(r.risk!=='unverified'&&r.risk!=='error') return; var d=aiTrunc(r.details||'This item could not be verified.',140); if(!(d in nv)){nv[d]=0;nvOrder.push(d);} nv[d]++; }); return { total:total, counts:{low:c.low||0,medium:c.medium||0,high:c.high||0,notVerified:(c.unverified||0)+(c.error||0)}, topRules:topRules, notVerifiedReasons:nvOrder.map(function(d){return {reason:d,count:nv[d]};}).slice(0,3) }; }
-  function aiRender(overview){ if(aiTitle) aiTitle.textContent=overview.headline||'Scan overview'; if(aiSummary) aiSummary.textContent=overview.summary||''; if(aiExplain) aiExplain.textContent=overview.explanation||''; if(aiFindingList) aiFindingList.textContent=''; var findings=(overview.findings||[]).slice(0,4); if(aiTakeaways) aiTakeaways.hidden=findings.length===0; findings.forEach(function(f){ var li=document.createElement('li'); li.className='ai-finding'; var level=(f&&AI_LEVEL[f.level])?f.level:'unverified'; li.setAttribute('data-level',level); var dot=document.createElement('span'); dot.className='ai-finding-dot'; dot.setAttribute('aria-hidden','true'); var body=document.createElement('div'); var strong=document.createElement('strong'); strong.textContent=(AI_LEVEL[level]?AI_LEVEL[level].title:level)+': '; body.appendChild(strong); body.appendChild(document.createTextNode(String((f&&f.text)||''))); li.appendChild(dot); li.appendChild(body); if(aiFindingList) aiFindingList.appendChild(li); }); if(aiTips) aiTips.textContent=''; (overview.tips||[]).slice(0,3).forEach(function(tip){ var li=document.createElement('li'); li.className='ai-tip'; var ico=document.createElement('span'); ico.className='ai-tip-ico'; ico.setAttribute('aria-hidden','true'); var glyph=aiIcon('tip'); if(glyph) ico.appendChild(glyph); var text=document.createElement('span'); text.textContent=String(tip); li.appendChild(ico); li.appendChild(text); if(aiTips) aiTips.appendChild(li); }); if(aiVia) aiVia.textContent=overview.provider?('AI: '+(overview.model?(overview.provider+' / '+overview.model):overview.provider)):''; aiSetView('ready'); }
-  function aiRun(){ if(!aiScan||!AI) return; var t=++aiToken; aiSetView('loading'); aiShowButton('loading'); AI.overview(aiScan).then(function(ov){ if(t!==aiToken) return; aiRender(ov); aiShowButton('ready'); }).catch(function(err){ if(t!==aiToken) return; var norm=(AI&&AI.normalizeError)?AI.normalizeError(err):{message:'The AI overview could not be loaded.'}; if(aiErrorMsg) aiErrorMsg.textContent=norm.message||'The AI overview could not be loaded.'; aiSetView('error'); aiShowButton('error'); }); }
-  function aiStartScanCall(makeScan){ if(!AI){ aiHideButton(); return; } aiReset(true); if(aiMode()==='off') return; var t=aiToken; AI.getStatus().then(function(st){ if(t!==aiToken) return; aiStatus=st; aiAvailable=!!(st&&st.available&&aiMode()!=='off'); if(!aiAvailable){ aiHideButton(); return; } aiScan=makeScan(); if(aiMode()==='auto'){ aiShowButton('loading'); aiRun(); } else { aiShowButton('ready'); } }).catch(function(){ aiAvailable=false; aiHideButton(); }); }
-  function aiStartForItem(res){ var run=scanRun; aiStartScanCall(function(){ return {scope:'item', payload:aiItemPayload(res), cacheKey:'item:'+run}; }); }
-  function aiStartForBatch(total){ aiBatchSeq++; var id=activeBatchId||('mock-batch-'+aiBatchSeq); aiStartScanCall(function(){ return {scope:'batch', payload:aiBatchPayload(total), cacheKey:'batch:'+id}; }); }
-  function aiOpen(){ if(!aiScan||!aiAvailable||aiMode()==='off') return; aiShowPane(); if(aiView==='ready'||aiView==='loading') return; aiRun(); }
-  if(aiToggle){ aiToggle.addEventListener('click', aiOpen); if(aiBack) aiBack.addEventListener('click', function(){ aiShowSummary(true); }); if(aiClose) aiClose.addEventListener('click', function(){ aiShowSummary(true); }); if(aiRetry) aiRetry.addEventListener('click', function(){ aiRun(); }); document.addEventListener('keydown', function(e){ if(e.key==='Escape' && summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(true); }); }
-  function aiRefreshAvailability(){ if(!AI){ aiHideButton(); return; } AI.getStatus().then(function(st){ aiStatus=st; aiAvailable=!!(st&&st.available&&aiMode()!=='off'); if(!aiAvailable){ aiHideButton(); if(summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(false); } else if(aiScan && summaryCard && summaryCard.getAttribute('data-ai-pane')!=='ai'){ aiShowButton(aiView==='error'?'error':(aiView==='loading'?'loading':'ready')); } }).catch(function(){ aiAvailable=false; aiHideButton(); }); }
-  if(window.TDSettings && typeof TDSettings.onChange==='function'){ TDSettings.onChange(function(e){ var d=e&&e.detail; if(!d||d.key!=='aiMode') return; if(d.value==='off'){ aiAvailable=false; aiHideButton(); if(summaryCard && summaryCard.getAttribute('data-ai-pane')==='ai') aiShowSummary(false); } else { aiRefreshAvailability(); } }); }
-
-
   /* ============ RESULT PANEL state machine ============ */
   function syncHeight() {
     var el = stateEls[curState];
@@ -241,6 +231,7 @@
        stale result cannot overwrite a newer one (mock path had no guard before). */
     var run = ++scanRun;
     clearTimers();
+    aiReset(true); /* a new scan always returns the card to Threat Summary */
 
     setBusy(true);
     setPanelRisk(null); /* T2a: no stale verdict tint while the new scan runs */
@@ -491,36 +482,401 @@
     el.textContent = String(n);
   }
   function updateSummary() {
-    /* Session-scoped summary for dashboard (AI overview is per finished scan/batch). */
+    /* Definitions (kept in sync with docs/PROGRESS.md):
+       - one "scan" = one analyzed entry (a single input, or one CSV row);
+       - the window is the current app session: a relaunch starts at zero, so
+         the idle card always defaults to "No active threats detected";
+       - "Scans" counts every entry analyzed this session, Not Verified and
+         errored entries included, they were still analyzed;
+       - High/Medium risk count this session's entries verified at that risk
+         level (Not Verified is neither — it was never risk-assessed);
+       - demo seed rows are excluded via history.userScans(). */
     var src = (DAC.history && typeof DAC.history.userScans === 'function') ? DAC.history.userScans()
             : (DAC.history && typeof DAC.history.all === 'function' ? DAC.history.all() : []);
-    var high = 0, med = 0, total = 0;
-    for (var i = 0; i < src.length; i++) {
-      var sItem = src[i]; if (!sItem || sItem.ts < sessionStart) continue;
-      total++;
-      if (sItem.risk === 'high') high++;
-      else if (sItem.risk === 'medium') med++;
+    var high = 0, med = 0, today = 0;
+    for (var j = 0; j < src.length; j++) {
+      var r = src[j];
+      if (r.ts >= sessionStart) {
+        today++;
+        if (r.risk === 'high') high++;
+        else if (r.risk === 'medium') med++;
+      }
     }
-    $('stat-today').textContent = String(total);
-    $('stat-high').textContent = String(high);
-    $('stat-medium').textContent = String(med);
-    var state, title, desc, reviewHref;
-    if (high > 0) { state = 'threat'; title = 'Threats detected'; desc = high + ' high-risk ' + (high === 1 ? 'result' : 'results') + ' this session'; reviewHref = 'history.html#risk=high'; }
-    else if (med > 0) { state = 'caution'; title = 'Caution advised'; desc = med + ' medium-risk ' + (med === 1 ? 'result' : 'results') + ' this session'; reviewHref = 'history.html#risk=medium'; }
-    else { state = 'secure'; title = 'Your system is secure'; desc = 'No active threats detected'; reviewHref = 'history.html#risk=low'; }
-    var titleEl = $('summary-state-title');
-    var descEl = $('summary-state-desc');
-    if (titleEl) { titleEl.textContent = title; titleEl.setAttribute('data-state', state); }
-    if (descEl) descEl.textContent = desc;
-    if (reviewLink) reviewLink.setAttribute('href', reviewHref);
-    if (shieldH && typeof shieldH.set === 'function') { shieldH.set(state === 'threat' ? 'threat' : state === 'caution' ? 'warn' : 'secure'); }
+    var state, title, desc, href;
+    if (high > 0) { state = 'threat'; title = 'Threat detected'; desc = high + ' high-risk results this session'; href = 'history.html#risk=high'; }
+    else if (med > 0) { state = 'caution'; title = 'Use caution'; desc = med + ' medium-risk results this session'; href = 'history.html#risk=medium'; }
+    else { state = 'secure'; title = 'Your system is secure'; desc = 'No active threats detected'; href = 'history.html#risk=low'; }
+    var tEl = $('summary-state-title');
+    tEl.textContent = title;
+    tEl.setAttribute('data-state', state);
+    $('summary-state-desc').textContent = desc;
+    reviewLink.setAttribute('href', href);
+    shieldH = destroyVisual(shieldH);
+    if (typeof V.shield === 'function') shieldH = V.shield($('vis-shield-summary'), state);
+    countUpEl($('stat-today'), today);
+    countUpEl($('stat-high'), high);
+    countUpEl($('stat-medium'), med);
   }
   summaryCard.addEventListener('click', function (e) {
-    if (e.target && e.target.closest && e.target.closest('a,button')) return;
-    if (summaryCard.getAttribute('data-ai-pane') === 'ai') return;
+    if (e.target && e.target.closest && e.target.closest('a,button')) return; /* links and AI controls keep their own behavior */
+    if (summaryCard.getAttribute('data-ai-pane') === 'ai') return; /* the AI pane is not a shortcut */
     var href = reviewLink.getAttribute('href');
     if (href) window.location.href = href;
   });
+
+  /* ============ AI OVERVIEW (Threat Summary card, pane 2) ============ */
+  var AI = (window.TD && TD.services && TD.services.ai) || null;
+  var aiStatus = null, aiAvailable = false, aiScan = null, aiToken = 0, aiView = 'idle', aiBatchSeq = 0;
+
+  function aiMode() {
+    try { return (window.TDSettings && TDSettings.get('aiMode')) || 'auto'; } catch (e) { return 'auto'; }
+  }
+  function aiTrunc(s, n) {
+    s = String(s == null ? '' : s);
+    return s.length > n ? s.slice(0, n - 1) + '\u2026' : s;
+  }
+  var AI_LEVEL = {
+    high: { label: 'high risk', title: 'High risk' },
+    medium: { label: 'medium risk', title: 'Medium risk' },
+    unverified: { label: 'not verified', title: 'Not verified' },
+    low: { label: 'low risk', title: 'Low risk' }
+  };
+  var AI_GLYPHS = {
+    high: [{ d: 'M12 3.8 21 19.4H3Z' }, { d: 'M12 9.4v4.4' }, { d: 'M12 16.6h.01' }],
+    medium: [{ tag: 'circle', cx: '12', cy: '12', r: '8.2' }, { d: 'M12 7.4v5.6' }, { d: 'M12 16.2h.01' }],
+    unverified: [{ tag: 'circle', cx: '12', cy: '12', r: '8.2' }, { d: 'M9.6 9a2.4 2.4 0 0 1 4.7.7c0 1.6-2.3 2-2.3 3.3' }, { d: 'M12 16.6h.01' }],
+    low: [{ tag: 'circle', cx: '12', cy: '12', r: '8.2' }, { d: 'm8.6 12.2 2.3 2.3 4.5-4.9' }],
+    tip: [{ tag: 'circle', cx: '12', cy: '12', r: '8.2' }, { d: 'm8.6 12.2 2.3 2.3 4.5-4.9' }]
+  };
+  function aiIcon(kind) {
+    if (!window.DAC || typeof DAC.svgGlyph !== 'function' || !AI_GLYPHS[kind]) return null;
+    return DAC.svgGlyph(AI_GLYPHS[kind]);
+  }
+  function aiSetDot(state) {
+    if (!aiDot) return;
+    aiDot.hidden = (aiMode() !== 'auto');
+    if (state) aiDot.setAttribute('data-state', state);
+  }
+  function aiShowButton(state) {
+    if (!aiOpenBtn) return;
+    aiOpenBtn.hidden = false;
+    aiOpenBtn.setAttribute('aria-expanded', summaryCard.getAttribute('data-ai-pane') === 'ai' ? 'true' : 'false');
+    aiSetDot(state);
+  }
+  function aiHideButton() {
+    if (!aiOpenBtn) return;
+    aiOpenBtn.hidden = true;
+    if (aiDot) aiDot.hidden = true;
+  }
+  function aiSetView(v) {
+    aiView = v;
+    if (aiLoading) aiLoading.hidden = (v !== 'loading');
+    if (aiErrorBox) aiErrorBox.hidden = (v !== 'error');
+    if (aiContent) aiContent.hidden = (v !== 'ready');
+  }
+  function aiShowPane() {
+    if (!aiScan) return;
+    summaryCard.setAttribute('data-ai-pane', 'ai');
+    summaryCard.setAttribute('aria-labelledby', 'ai-title');
+    aiPaneSummary.setAttribute('inert', '');
+    aiPaneSummary.setAttribute('aria-hidden', 'true');
+    aiPaneAi.removeAttribute('inert');
+    aiPaneAi.removeAttribute('aria-hidden');
+    aiOpenBtn.setAttribute('aria-expanded', 'true');
+    aiAbout.textContent = aiScan.about;
+    aiAbout.title = aiScan.about;
+    try { aiTitle.focus({ preventScroll: true }); } catch (e) { aiTitle.focus(); }
+  }
+  function aiShowSummary(focusBack) {
+    summaryCard.setAttribute('data-ai-pane', 'summary');
+    summaryCard.setAttribute('aria-labelledby', 'summary-title');
+    aiPaneAi.setAttribute('inert', '');
+    aiPaneAi.setAttribute('aria-hidden', 'true');
+    aiPaneSummary.removeAttribute('inert');
+    aiPaneSummary.removeAttribute('aria-hidden');
+    aiOpenBtn.setAttribute('aria-expanded', 'false');
+    if (focusBack) {
+      try { aiOpenBtn.focus({ preventScroll: true }); } catch (e) { aiOpenBtn.focus(); }
+    }
+  }
+  function aiReset(hideButton) {
+    aiToken++;
+    aiScan = null;
+    aiSetDetails(false);
+    aiSetView('idle');
+    if (summaryCard.getAttribute('data-ai-pane') === 'ai') aiShowSummary(false);
+    if (hideButton) aiHideButton();
+  }
+  function aiItemPayload(res) {
+    var risk = (res.risk === 'error') ? 'not_verified' : res.risk;
+    return {
+      type: res.type === 'message' ? 'message' : 'url',
+      content: aiTrunc(res.input, 600),
+      riskLevel: risk,
+      status: (res.status === 'verified') ? 'verified' : 'not_verified',
+      score: (typeof res.score === 'number') ? res.score : null,
+      statusReason: aiTrunc(res.details, 200),
+      rules: (res.reasons || []).slice(0, 10).map(function (d, i) {
+        return { id: 'rule-' + (i + 1), description: aiTrunc(d, 120) };
+      })
+    };
+  }
+  function aiBatchPayload(total) {
+    var c = counts || {};
+    var freq = {}, order = [];
+    (batchRows || []).forEach(function (r) {
+      if (r.risk !== 'medium' && r.risk !== 'high') return;
+      (r.reasons || []).forEach(function (x) {
+        var k = String(x);
+        if (!(k in freq)) { freq[k] = 0; order.push(k); }
+        freq[k]++;
+      });
+    });
+    var topRules = order.map(function (k) {
+      return { id: 'rule-' + aiTrunc(k, 16), description: aiTrunc(k, 120), count: freq[k] };
+    }).sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
+    var nv = {}, nvOrder = [];
+    (batchRows || []).forEach(function (r) {
+      if (r.risk !== 'unverified' && r.risk !== 'error') return;
+      var d = aiTrunc(r.details || 'This item could not be verified.', 140);
+      if (!(d in nv)) { nv[d] = 0; nvOrder.push(d); }
+      nv[d]++;
+    });
+    var notVerifiedReasons = nvOrder.map(function (d) {
+      return { reason: d, count: nv[d] };
+    }).sort(function (a, b) { return b.count - a.count; }).slice(0, 3);
+    return {
+      total: total,
+      counts: {
+        low: c.low || 0, medium: c.medium || 0, high: c.high || 0,
+        notVerified: (c.unverified || 0) + (c.error || 0)
+      },
+      notVerifiedReasons: notVerifiedReasons,
+      topRules: topRules
+    };
+  }
+  function aiFriendly(err) {
+    var code = err && err.code;
+    if (code === 'Unauthorized') return 'The saved provider key was rejected. Update it in Settings.';
+    if (code === 'NoKey' || code === 'Disabled' || code === 'NoConsent') return 'AI overview is unavailable. Check the AI settings.';
+    if (code === 'DailyCap') return 'The local daily AI limit was reached. Try again tomorrow.';
+    if (code === 'Timeout' || code === 'Network') return 'The AI provider did not answer in time. Try again.';
+    if (code === 'Rejected' || code === 'BadResponse') return 'The AI answer did not pass the safety check.';
+    if (code === 'AllProvidersFailed') {
+      var s = err.retryAfterSeconds;
+      return s ? 'All free providers are busy. Try again in ' + s + ' s.' : 'All AI providers are unavailable right now.';
+    }
+    return 'AI overview is unavailable right now.';
+  }
+  function aiLevelOf(value) {
+    var lv = String(value || '').toLowerCase();
+    if (lv === 'not_verified') return 'unverified';
+    return AI_LEVEL[lv] ? lv : '';
+  }
+  function aiAddFinding(level, lead, text) {
+    if (!aiFindings) return;
+    var li = document.createElement('li');
+    li.className = 'ai-finding';
+    li.setAttribute('data-level', level);
+    var ico = document.createElement('span');
+    ico.className = 'ai-finding-ico';
+    ico.setAttribute('aria-hidden', 'true');
+    var glyph = aiIcon(level);
+    if (glyph) ico.appendChild(glyph);
+    var body = document.createElement('p');
+    body.className = 'ai-finding-text';
+    var strong = document.createElement('strong');
+    strong.textContent = lead;
+    body.appendChild(strong);
+    if (text) body.appendChild(document.createTextNode(' ' + text));
+    li.appendChild(ico);
+    li.appendChild(body);
+    aiFindings.appendChild(li);
+  }
+  function aiFindingTexts(res) {
+    var map = {};
+    (Array.isArray(res.findings) ? res.findings : []).forEach(function (f) {
+      if (!f || typeof f.text !== 'string') return;
+      var lv = aiLevelOf(f.level);
+      var text = f.text.trim();
+      if (!lv || !text) return;
+      map[lv] = map[lv] ? map[lv] + ' ' + text : text;
+    });
+    return map;
+  }
+  function aiRenderFindings(res) {
+    if (!aiFindings) return;
+    aiFindings.textContent = '';
+    var scan = aiScan || {};
+    var texts = aiFindingTexts(res);
+    if (scan.scope === 'batch') {
+      var c = (scan.payload && scan.payload.counts) || {};
+      /* every level that actually occurred keeps its own count row */
+      var rows = [
+        { level: 'high', count: c.high || 0 },
+        { level: 'medium', count: c.medium || 0 },
+        { level: 'unverified', count: c.notVerified || 0 },
+        { level: 'low', count: c.low || 0 }
+      ].filter(function (r) { return r.count > 0; });
+      rows.forEach(function (r) {
+        aiAddFinding(r.level, r.count + ' ' + AI_LEVEL[r.level].label + ':', texts[r.level] || '');
+      });
+      aiFindings.hidden = rows.length === 0;
+      return;
+    }
+    var scanLevel = aiLevelOf(scan.payload && scan.payload.riskLevel) || 'unverified';
+    var items = Array.isArray(res.findings) ? res.findings : [];
+    items.slice(0, 3).forEach(function (f) {
+      if (!f || typeof f.text !== 'string') return;
+      var text = f.text.trim();
+      if (!text) return;
+      aiAddFinding(scanLevel, AI_LEVEL[scanLevel].title + ':', text);
+    });
+    aiFindings.hidden = aiFindings.children.length === 0;
+  }
+  function aiSetDetails(open) {
+    if (!aiDetails || !aiMoreBtn) return;
+    aiDetails.setAttribute('data-open', open ? 'true' : 'false');
+    aiMoreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (aiMoreLabel) aiMoreLabel.textContent = open ? 'Hide explanation' : 'Show full explanation';
+  }
+  function aiRender(res) {
+    aiHeadline.textContent = res.headline || '';
+    aiRenderFindings(res);
+    aiExplanation.textContent = res.explanation || '';
+    aiTips.textContent = '';
+    (res.tips || []).slice(0, 4).forEach(function (t) {
+      var li = document.createElement('li');
+      li.className = 'ai-tip';
+      var ico = document.createElement('span');
+      ico.className = 'ai-tip-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      var glyph = aiIcon('tip');
+      if (glyph) ico.appendChild(glyph);
+      var txt = document.createElement('span');
+      txt.textContent = t;
+      li.appendChild(ico);
+      li.appendChild(txt);
+      aiTips.appendChild(li);
+    });
+    aiVia.hidden = false;
+    aiVia.textContent = 'via ' + (res.providerName || res.provider || 'AI provider');
+    aiVia.title = res.model ? ('Model: ' + res.model) : '';
+    aiSetView('ready');
+    aiSetDetails(false);
+  }
+  function aiShowError(err) {
+    aiErrorMsg.textContent = aiFriendly(err);
+    aiVia.hidden = true;
+    aiErrorBox.hidden = false;
+    aiSetView('error');
+  }
+  function aiRun() {
+    if (!AI || !aiScan) return;
+    var t = aiToken, scan = aiScan;
+    aiSetView('loading');
+    aiShowButton('loading');
+    AI.overview({ scope: scan.scope, payload: scan.payload, cacheKey: scan.cacheKey }).then(function (res) {
+      if (t !== aiToken) return; /* a newer scan owns the card now */
+      aiRender(res);
+      aiShowButton('ready');
+    }, function (err) {
+      if (t !== aiToken) return;
+      aiShowError(err);
+      aiShowButton('error');
+    });
+  }
+  function aiStartScanCall(makeScan) {
+    if (!AI) { aiHideButton(); return; }
+    aiReset(true);
+    if (aiMode() === 'off') return;
+    var t = aiToken;
+    AI.getStatus().then(function (st) {
+      if (t !== aiToken) return;
+      aiStatus = st;
+      aiAvailable = !!(st && st.available && aiMode() !== 'off');
+      if (!aiAvailable) { aiHideButton(); return; }
+      aiScan = makeScan();
+      if (aiMode() === 'auto') {
+        aiShowButton('loading');
+        aiRun(); /* background: the summary pane stays visible */
+      } else {
+        aiShowButton('ready');
+      }
+    }).catch(function () {
+      aiAvailable = false;
+      aiHideButton();
+    });
+  }
+  function aiStartForItem(res) {
+    var run = scanRun;
+    aiStartScanCall(function () {
+      return {
+        scope: 'item',
+        payload: aiItemPayload(res),
+        cacheKey: 'item:' + run,
+        about: 'About: ' + aiTrunc(String(res.input == null ? '' : res.input), 64)
+      };
+    });
+  }
+  function aiStartForBatch(total) {
+    aiBatchSeq++;
+    var id = activeBatchId || ('mock-batch-' + aiBatchSeq);
+    aiStartScanCall(function () {
+      return {
+        scope: 'batch',
+        payload: aiBatchPayload(total),
+        cacheKey: 'batch:' + id,
+        about: 'About: batch of ' + total
+      };
+    });
+  }
+  function aiOpen() {
+    if (!aiScan || !aiAvailable || aiMode() === 'off') return;
+    aiShowPane();
+    if (aiView === 'ready' || aiView === 'loading') return;
+    aiRun();
+  }
+  if (aiOpenBtn) {
+    aiOpenBtn.addEventListener('click', aiOpen);
+    aiBackBtn.addEventListener('click', function () { aiShowSummary(true); });
+    aiCloseBtn.addEventListener('click', function () { aiShowSummary(true); });
+    aiRetryBtn.addEventListener('click', function () { aiRun(); });
+    if (aiMoreBtn) {
+      aiMoreBtn.addEventListener('click', function () {
+        aiSetDetails(aiDetails.getAttribute('data-open') !== 'true');
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && summaryCard.getAttribute('data-ai-pane') === 'ai') aiShowSummary(true);
+    });
+  }
+  function aiRefreshAvailability() {
+    if (!AI) { aiHideButton(); return; }
+    AI.getStatus().then(function (st) {
+      aiStatus = st;
+      aiAvailable = !!(st && st.available && aiMode() !== 'off');
+      if (!aiAvailable) {
+        aiHideButton();
+        if (summaryCard.getAttribute('data-ai-pane') === 'ai') aiShowSummary(false);
+      } else if (aiScan && summaryCard.getAttribute('data-ai-pane') !== 'ai') {
+        aiShowButton(aiView === 'error' ? 'error' : (aiView === 'loading' ? 'loading' : 'ready'));
+      }
+    }).catch(function () { aiAvailable = false; aiHideButton(); });
+  }
+  if (window.TDSettings && typeof TDSettings.onChange === 'function') {
+    TDSettings.onChange(function (e) {
+      var d = e && e.detail;
+      if (!d || d.key !== 'aiMode') return;
+      if (d.value === 'off') {
+        aiAvailable = false;
+        aiHideButton();
+        if (summaryCard.getAttribute('data-ai-pane') === 'ai') aiShowSummary(false);
+      } else {
+        aiRefreshAvailability();
+      }
+    });
+  }
 
   /* ============ CSV BATCH (SPEC 7.2) ============ */
   function analyzeSafe(text) {
@@ -641,9 +997,12 @@
   function startBatchTauri(name) {
     batchActive = true;
     cancelRequested = false; /* this run has not been asked to cancel */
+    activeBatchId = null; /* the new batch id arrives with the start reply */
+    aiReset(true);
     counts = { low: 0, medium: 0, high: 0, unverified: 0, error: 0 };
     batchRows = []; /* [T2b] fresh verdict list per batch */
     latestProgress = null;
+    batchUiPainted = false;
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
     batchUiTimer = window.setInterval(function () {
       if (latestProgress) updateBatchUI(latestProgress.done, latestProgress.total);
@@ -673,6 +1032,7 @@
     if (recentTimer) { window.clearTimeout(recentTimer); recentTimer = null; }
     recentPending = null; /* [perf] a stale flush must not leak into this run */
     latestProgress = null;
+    batchUiPainted = false;
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
     batchUiTimer = window.setInterval(function () {
       if (latestProgress) updateBatchUI(latestProgress.done, latestProgress.total);
@@ -697,6 +1057,11 @@
   }
   function finishBatch(total) {
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
+    /* A short batch can finish before the timer's next tick, so the bar would
+       stay at the previous sample forever. Paint the closed state now. */
+    var uiTotal = (latestProgress && latestProgress.total) || total;
+    var uiDone = Math.min(uiTotal, Math.max(total, (latestProgress && latestProgress.done) || 0));
+    if (uiTotal > 0) updateBatchUI(uiDone, uiTotal);
     if (DAC.history && typeof DAC.history.flush === 'function') DAC.history.flush();
     /* recent table: single rebuild from the last 5 results */
     while (tableBody.firstChild) tableBody.removeChild(tableBody.firstChild);
@@ -814,49 +1179,34 @@
     }
     return rowRingIO;
   }
-  function batchRowDom(rec, i, templateOnly) {
+  function indicatorKind(risk) {
+    if (risk === 'medium' || risk === 'high') return 'score';
+    if (risk === 'unverified') return 'unverified';
+    if (risk === 'error') return 'error';
+    return 'check'; /* low, plus the defensive fallback batchRowDom has always used */
+  }
+  /* A windowed list reuses row nodes for different indices, so the indicator is
+     rebuilt whenever the verdict shape changes: a pooled %-wheel must not stay
+     on a Low result (green 15%) and a pooled check must not stand in for a
+     Medium/High result (green check). */
+  function buildRowIndicator(rec, templateOnly) {
     var risk = rec.risk;
-    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : risk;
-    var li = document.createElement('li');
-    li.className = 'batch-row';
-    li.setAttribute('data-risk', rowRisk);
-    li.style.setProperty('--row-i', String(i < 20 ? i : 20)); /* capped stagger */
-
-    var main = document.createElement('div');
-    main.className = 'batch-row-main';
-    var top = document.createElement('div');
-    top.className = 'batch-row-top';
-    var lbl = document.createElement('span');
-    lbl.className = 'risk-label';
-    lbl.setAttribute('data-risk', rowRisk);
-    lbl.textContent = RISK_LABEL[risk] || 'Not verified';
-    var input = document.createElement('span');
-    input.className = 'batch-row-input ellipsis text-truncate';
-    var shown = rowInputShown(rec);
-    input.textContent = shown;
-    if (shown !== '(empty input)') input.title = String(rec.input); /* hover shows the full input, like the table */
-    top.appendChild(lbl);
-    top.appendChild(input);
-    var sub = document.createElement('p');
-    sub.className = 'batch-row-sub';
-    sub.textContent = rowSub(rec);
-    main.appendChild(top);
-    main.appendChild(sub);
-
+    var kind = indicatorKind(risk);
     var ind = document.createElement('span');
     ind.className = 'batch-row-ind';
+    ind.setAttribute('data-ind', kind);
     ind.setAttribute('aria-hidden', 'true');
-    if (risk === 'medium' || risk === 'high') {
+    if (kind === 'score') {
       var ringHost = document.createElement('span');
       ringHost.className = 'ring-wrap batch-row-ring';
       ind.appendChild(ringHost);
       if (!templateOnly && typeof V.scoreRing === 'function') V.scoreRing(ringHost, rec.score, rec.risk, { animate: false });
-    } else if (risk === 'unverified') {
+    } else if (kind === 'unverified') {
       var unv = document.createElement('span');
       if (typeof V.unverifiedRing === 'function') V.unverifiedRing(unv);
       else { unv.className = 'unv-ring'; unv.appendChild(naRingSvg()); }
       ind.appendChild(unv);
-    } else if (risk === 'error') {
+    } else if (kind === 'error') {
       var errRing = document.createElement('span');
       errRing.className = 'unv-ring';
       errRing.appendChild(naRingSvg());
@@ -893,6 +1243,38 @@
         else ind.classList.add('is-drawn'); /* no IO support: draw immediately */
       }
     }
+    return ind;
+  }
+  function batchRowDom(rec, i, templateOnly) {
+    var risk = rec.risk;
+    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : risk;
+    var li = document.createElement('li');
+    li.className = 'batch-row';
+    li.setAttribute('data-risk', rowRisk);
+    li.style.setProperty('--row-i', String(i < 20 ? i : 20)); /* capped stagger */
+
+    var main = document.createElement('div');
+    main.className = 'batch-row-main';
+    var top = document.createElement('div');
+    top.className = 'batch-row-top';
+    var lbl = document.createElement('span');
+    lbl.className = 'risk-label';
+    lbl.setAttribute('data-risk', rowRisk);
+    lbl.textContent = RISK_LABEL[risk] || 'Not verified';
+    var input = document.createElement('span');
+    input.className = 'batch-row-input ellipsis text-truncate';
+    var shown = rowInputShown(rec);
+    input.textContent = shown;
+    if (shown !== '(empty input)') input.title = String(rec.input); /* hover shows the full input, like the table */
+    top.appendChild(lbl);
+    top.appendChild(input);
+    var sub = document.createElement('p');
+    sub.className = 'batch-row-sub';
+    sub.textContent = rowSub(rec);
+    main.appendChild(top);
+    main.appendChild(sub);
+
+    var ind = buildRowIndicator(rec, templateOnly);
 
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -935,17 +1317,22 @@
     medium: { id: '0', input: '', risk: 'medium', score: 50, details: '', reasons: [] },
     high: { id: '0', input: '', risk: 'high', score: 90, details: '', reasons: [] },
     unverified: { id: '0', input: '', risk: 'unverified', score: 0, details: '', reasons: [] },
-    na: { id: '0', input: '', risk: 'error', score: 0, details: '', reasons: [] }
+    error: { id: '0', input: '', risk: 'error', score: 0, details: '', reasons: [] }
   };
-  function rowTemplate(rowRisk) {
+  /* one template per indicator shape: unverified (warning glyph) and error
+     (plain dashed ring) are separate shapes, unlike the shared data-risk="na" */
+  function rowShapeKey(risk) {
+    return (risk === 'medium' || risk === 'high' || risk === 'unverified' || risk === 'error') ? risk : 'low';
+  }
+  function rowTemplate(shapeKey) {
     if (!rowTemplates) rowTemplates = {};
-    if (!rowTemplates[rowRisk]) {
-      var template = batchRowDom(rowTemplateSamples[rowRisk] || rowTemplateSamples.na, 0, true);
+    if (!rowTemplates[shapeKey]) {
+      var template = batchRowDom(rowTemplateSamples[shapeKey] || rowTemplateSamples.error, 0, true);
       template.removeAttribute('style');
       template.removeAttribute('data-index');
-      rowTemplates[rowRisk] = template;
+      rowTemplates[shapeKey] = template;
     }
-    return rowTemplates[rowRisk];
+    return rowTemplates[shapeKey];
   }
   function fillBatchRow(node, rec, i, animate) {
     var risk = rec.risk;
@@ -972,6 +1359,15 @@
     if (sub) sub.textContent = rowSub(rec);
     var btn = node.querySelector('.batch-row-open');
     if (btn) btn.setAttribute('data-idx', String(i));
+    /* pooled rows keep whichever indicator they last drew; replace it when
+       this record needs a different shape */
+    var ind = node.querySelector('.batch-row-ind');
+    var kind = indicatorKind(risk);
+    if (ind && ind.getAttribute('data-ind') !== kind) {
+      if (rowRingIO) rowRingIO.unobserve(ind);
+      rowCheckRecs.delete(ind);
+      node.replaceChild(buildRowIndicator(rec, false), ind);
+    }
     var ringHost = node.querySelector('.batch-row-ring');
     if (ringHost && typeof V.scoreRing === 'function') V.scoreRing(ringHost, rec.score, rec.risk, { animate: false });
     var check = node.querySelector('.row-check');
@@ -989,9 +1385,7 @@
   }
   function virtualRow(index, animate) {
     var rec = batchRenderOrder[index];
-    var risk = rec && rec.risk;
-    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : risk;
-    var node = rowTemplate(rowRisk).cloneNode(true);
+    var node = rowTemplate(rowShapeKey(rec && rec.risk)).cloneNode(true);
     return fillBatchRow(node, rec, index, animate);
   }
   var batchVirtual = null;
@@ -1178,6 +1572,7 @@
       A.cancelBatch().catch(function () {}); /* SPEC 7.2: Clear = cancel (best effort) */
     }
     scanRun++; /* invalidate any in-flight single-scan answer */
+    aiReset(true); /* and any in-flight AI answer for the cleared scan */
     activeBatchId = null; /* events of the cleared batch can no longer match */
     clearTimers();
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
@@ -1247,8 +1642,13 @@
   if (window.TD && TD.events) {
     TD.events.on('analysis:progress', function (p) {
       if (!batchActive || !p || isStaleBatchEvent(p)) return;
-      /* Stream throttle: store latest; the 4 Hz timer paints it. */
+      /* Stream throttle: store latest; the 4 Hz timer paints it. The first
+         event paints immediately so a short batch visibly moves. */
       latestProgress = p;
+      if (!batchUiPainted) {
+        batchUiPainted = true;
+        updateBatchUI(p.done, p.total);
+      }
     });
     TD.events.on('analysis:item-done', function (p) {
       if (!batchActive || !p || !p.result) return;
@@ -1312,6 +1712,7 @@
   setMode(S.get('defaultInputMode') || 'single', false);
   rebuildTable();
   updateSummary();
+  aiRefreshAvailability();
   growInput();
   /* Adopt the shared verdict-card builder as the single markup source for the
      three verdict states: replaces the static shells with identical builder

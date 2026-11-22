@@ -2,6 +2,10 @@
 
 Newest first. One line per finished unit of work.
 
+- 2026-11-22 fix(ai): re-synced the dashboard summary card and settings AI UI
+  from DAC_Tauri; restored the DAC `index.js` / `settings.js` AI blocks while
+  keeping the JCEF virtual list and throttles; removed the BOM/mojibake; added
+  a `.vscode` Java 22 runtime config.
 - 2026-11-19 fix(perf): measured with `--perf`, then applied two safe quick
   wins - explicit `prism.order=d3d,sw` and coalesced Java -> JS event delivery
   (1068 -> ~36 `executeScript` calls per run, streaming 190 -> 76 ms/frame).

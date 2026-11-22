@@ -3,8 +3,9 @@
    recycled: nodes that leave the window go into a pool and are reused for new
    indices (updated via the caller's updateRow), so a scroll frame only touches
    the handful of rows that actually enter/leave instead of rebuilding the
-   whole window. Scroll geometry is kept identical to the full list via
-   padding-top (rows above) and a single filler <li> (rows below). */
+   whole window. Scroll geometry is kept identical to the full list via a
+   margin-top on the first rendered row (rows above) and a single filler <li>
+   (rows below). */
 (function () {
   "use strict";
   window.TD = window.TD || {};
@@ -24,6 +25,7 @@
     var enabled = false;
     var measured = false;
     var scrollQueued = false;
+    var topSpacer = null;
 
     /* recycled node pool + index->node map for the current window */
     var rendered = {};
@@ -148,8 +150,19 @@
         root.appendChild(filler);
       }
 
-      if (start > 0) root.style.paddingTop = (start * h) + "px";
-      else root.style.removeProperty("padding-top");
+      /* Offset the rows above the window with a margin on the first rendered
+         row. padding-top on the scroll box would grow its own border box under
+         the global box-sizing:border-box (padding counts toward max-height),
+         so the list escaped its 21em cap and the absolutely positioned batch
+         state spilled past the result card as soon as the user scrolled. */
+      if (topSpacer) { topSpacer.style.removeProperty("margin-top"); topSpacer = null; }
+      if (start > 0) {
+        var firstNode = rendered[start];
+        if (firstNode) {
+          firstNode.style.marginTop = (start * h) + "px";
+          topSpacer = firstNode;
+        }
+      }
 
       winStart = start;
       winEnd = end;
@@ -184,7 +197,8 @@
       }
       if (!root) return;
       root.scrollTop = 0;
-      root.style.removeProperty("padding-top");
+      root.style.removeProperty("padding-top"); /* legacy spacer from older builds */
+      topSpacer = null;
       root.textContent = "";
       pool = [];
       if (enabled) { readGap(); render(true, true); }

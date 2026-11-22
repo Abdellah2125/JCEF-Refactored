@@ -266,7 +266,8 @@
       var d = e && e.detail ? e.detail : null;
       if (!d) return;
       var el = d.key === 'progressSpeed' ? $('set-speed')
-        : d.key === 'navStyle' ? $('set-navstyle') : null;
+        : d.key === 'navStyle' ? $('set-navstyle')
+        : d.key === 'aiMode' ? $('set-aimode') : null;
       if (el && typeof el._segSet === 'function') { el._segSet(String(d.value)); }
     });
   }
@@ -1051,137 +1052,193 @@
     vsMountVisual(key, card.__refs);
   }
 
-  /* ---------- initial render from persisted settings ---------- */
+  /* ---------- AI overview settings (keys stay in the Rust backend) ----------
+     Write-only keys: this page only ever sees hasKey / keyHint / model / state.
+     In browser mock mode the same controls drive the mock adapter. */
+  var AI = (window.TD && window.TD.services && window.TD.services.ai) || null;
+  var aiStatus = null;
+  var AI_PROVIDERS = ['groq', 'gemini', 'custom'];
 
-  /* ==================== AI Overview (Settings) ==================== */
-  (function initAiSettings() {
-    var AI = (window.TD && TD.services && TD.services.ai) || null;
-    var PROVIDERS = ['groq', 'gemini', 'custom'];
-    var statusEl = $('ai-provider-status');
-    var consentInput = $('ai-consent-input');
-
-    function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ''; }
-    function aiToast(msg, type) { if (DAC.ui && typeof DAC.ui.toast === 'function') DAC.ui.toast(msg, { type: type || 'info', key: 'ai-settings', timeout: 4000 }); }
-    function normalizeErr(err) { return (AI && AI.normalizeError) ? AI.normalizeError(err) : { message: (err && err.message) || 'AI request failed.' }; }
-    function providerLabel(id) { return id === 'groq' ? 'Groq' : id === 'gemini' ? 'Gemini' : 'Custom provider'; }
-    function syncConsent(status) { if (consentInput) consentInput.checked = !!(status && (status.consentGiven !== undefined ? status.consentGiven : status.consent)); }
-
-    function syncProvider(id, info) {
-      var removeBtn = $('ai-remove-' + id);
-      var saveBtn = $('ai-save-' + id);
-      var testBtn = $('ai-test-' + id);
-      var modelEl = $('ai-model-' + id);
-      var baseEl = $('ai-base-' + id);
-      var configured = !!(info && (info.configured || info.hasKey));
-      if (removeBtn) removeBtn.hidden = !configured;
-      if (saveBtn) saveBtn.textContent = configured ? 'Update key' : (id === 'custom' ? 'Save' : 'Save key');
-      if (testBtn) testBtn.disabled = false;
-      if (modelEl && info && info.model) {
-        if (modelEl.tagName === 'SELECT') {
-          var found = false;
-          for (var i = 0; i < modelEl.options.length; i++) { if (modelEl.options[i].value === info.model) { found = true; break; } }
-          if (!found) { var opt = document.createElement('option'); opt.value = info.model; opt.textContent = info.model; modelEl.appendChild(opt); }
-          modelEl.value = info.model;
-        } else if (!modelEl.value) {
-          modelEl.value = info.model;
-        }
+  function aiHintBase(id) {
+    if (id === 'groq') return 'Free key: console.groq.com/keys';
+    if (id === 'gemini') return 'Free key: aistudio.google.com';
+    return 'Works with OpenRouter, Cerebras and similar. Base URL example: https://openrouter.ai/api/v1';
+  }
+  function aiStateInfo(p) {
+    if (!p || !p.hasKey) return ['no_key', 'No key'];
+    if (p.state === 'invalid_key') return ['invalid', 'Invalid key'];
+    if (p.state === 'daily_cap') return ['cooling', 'Daily limit reached'];
+    if (p.state === 'cooling') {
+      var until = Number(p.cooldownUntil) || 0;
+      var sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      return ['cooling', 'Cooling down ' + sec + ' s'];
+    }
+    return ['ready', 'Ready'];
+  }
+  function aiRender() {
+    if (!aiStatus || !aiStatus.providers) return;
+    aiStatus.providers.forEach(function (p) {
+      var id = p.id;
+      var info = aiStateInfo(p);
+      var stateEl = $('ai-state-' + id);
+      if (stateEl) { stateEl.setAttribute('data-state', info[0]); stateEl.textContent = info[1]; }
+      var hint = $('ai-hint-' + id);
+      if (hint) hint.textContent = aiHintBase(id) + (p.hasKey && p.keyHint ? ' - Key saved ...' + p.keyHint : '');
+      var keyInput = $('ai-key-' + id);
+      if (keyInput) keyInput.placeholder = p.hasKey ? 'Key saved ...' + (p.keyHint || '????') + ' - paste to replace' : 'Paste API key';
+      var modelInput = $('ai-model-' + id);
+      if (modelInput && document.activeElement !== modelInput) modelInput.value = p.model || '';
+      if (id === 'custom') {
+        var baseInput = $('ai-base-custom');
+        if (baseInput && document.activeElement !== baseInput) baseInput.value = p.baseUrl || '';
       }
-      if (baseEl && info && info.baseUrl && !baseEl.value) baseEl.value = info.baseUrl;
+      var rm = document.querySelector('[data-ai-remove="' + id + '"]');
+      if (rm) rm.hidden = !p.hasKey;
+    });
+    var consent = $('ai-consent-input');
+    if (consent) consent.checked = !!aiStatus.consentGiven;
+    var consentHint = $('ai-consent-hint');
+    if (consentHint) {
+      consentHint.hidden = !(aiStatus.providers.some(function (p) { return p.hasKey; }) && !aiStatus.consentGiven);
     }
-
-    function renderStatus(status) {
-      if (!status) return;
-      syncConsent(status);
-      var pmap = status.providers || {};
-      if (Array.isArray(pmap)) { var tmp={}; pmap.forEach(function(p){ if(p&&p.id) tmp[p.id]=p; }); pmap=tmp; }
-      PROVIDERS.forEach(function (id) { syncProvider(id, pmap[id] || null); });
-      var consent = (status.consentGiven !== undefined ? status.consentGiven : status.consent);
-      if (!consent) setStatus('AI is off until you allow sending scan data.');
-      else if (status.configuredProvider) {
-        var p = pmap[status.configuredProvider];
-        setStatus(providerLabel(status.configuredProvider) + ' ready' + (p && p.model ? ' (' + p.model + ')' : '') + '.');
-      } else {
-        var any = null; PROVIDERS.forEach(function(id){ if(!any && pmap[id] && (pmap[id].configured||pmap[id].hasKey)) any=id; });
-        if(any){ var p2=pmap[any]; setStatus(providerLabel(any)+' ready'+(p2&&p2.model?' ('+p2.model+')':'')+'.'); }
-        else setStatus('Consent granted. Add a provider key to enable AI Overview.');
-      }
-    }
-
-    function refresh() {
-      if (!AI) { setStatus('AI service unavailable.'); return Promise.resolve(); }
-      return AI.getStatus().then(renderStatus).catch(function (err) { setStatus(normalizeErr(err).message || 'Could not load AI status.'); });
-    }
-
-    if (consentInput) consentInput.addEventListener('change', function () {
+  }
+  function aiRefresh() {
+    if (!AI) return;
+    AI.refreshStatus().then(function (st) { aiStatus = st; aiRender(); })
+      .catch(function () { /* status unavailable: leave the last render */ });
+  }
+  function aiToast(msg, type) {
+    if (DAC.ui && typeof DAC.ui.toast === 'function') DAC.ui.toast(msg, { type: type || 'success', key: 'settings', timeout: 4000 });
+  }
+  AI_PROVIDERS.forEach(function (id) {
+    var form = $('ai-form-' + id);
+    if (!form) return;
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
       if (!AI) return;
-      var want = !!consentInput.checked;
-      consentInput.disabled = true;
-      AI.saveSettings({ consent: want }).then(function (st) { renderStatus(st); aiToast(want ? 'AI data sharing enabled' : 'AI data sharing disabled', 'success'); })
-        .catch(function (err) { consentInput.checked = !want; aiToast(normalizeErr(err).message, 'error'); })
-        .finally(function () { consentInput.disabled = false; });
+      var key = String($('ai-key-' + id).value || '').trim();
+      var model = String($('ai-model-' + id).value || '').trim();
+      var base = id === 'custom' ? String($('ai-base-custom').value || '').trim() : null;
+      AI.saveSettings({ provider: id, apiKey: key || null, model: model, baseUrl: base })
+        .then(function () {
+          $('ai-key-' + id).value = '';
+          aiToast('AI provider saved', 'success');
+          aiRefresh();
+        })
+        .catch(function (err) { aiToast(String((err && err.message) || err || 'Could not save the key.'), 'error'); });
     });
-
-    Array.prototype.forEach.call(document.querySelectorAll('.ai-toggle-key'), function (btn) {
-      btn.addEventListener('click', function () {
-        var input = $(btn.getAttribute('data-target'));
-        if (!input) return;
-        var show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.textContent = show ? 'Hide' : 'Show';
-        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    var test = document.querySelector('[data-ai-test="' + id + '"]');
+    if (test) {
+      test.addEventListener('click', function () {
+        if (!AI) return;
+        var msg = $('ai-test-' + id);
+        test.disabled = true;
+        if (msg) { msg.hidden = false; msg.className = 'ai-test-msg'; msg.textContent = 'Testing...'; }
+        AI.testConnection(id).then(function (res) {
+          if (!msg) return;
+          msg.hidden = false;
+          msg.className = 'ai-test-msg ' + (res && res.ok ? 'is-ok' : 'is-error');
+          msg.textContent = (res && res.ok ? 'Connected' : 'Not connected') +
+            (res && res.model ? ' - model ' + res.model : '') +
+            (res && res.message ? ' - ' + res.message : '');
+        }).catch(function (err) {
+          if (!msg) return;
+          msg.hidden = false;
+          msg.className = 'ai-test-msg is-error';
+          msg.textContent = String((err && err.message) || err || 'Connection failed.');
+        }).then(function () { test.disabled = false; });
       });
-    });
-
-    function modelValue(id) { var el = $('ai-model-' + id); return el ? String(el.value || '').trim() : ''; }
-    function keyValue(id) { var el = $('ai-key-' + id); var v = el ? String(el.value || '').trim() : ''; if (el) el.value = ''; return v; }
-
-    PROVIDERS.forEach(function (id) {
-      var saveBtn = $('ai-save-' + id), testBtn = $('ai-test-' + id), removeBtn = $('ai-remove-' + id);
-      if (saveBtn) saveBtn.addEventListener('click', function (e) {
-        e.preventDefault(); if (!AI) return;
-        var payload = { provider: id, model: modelValue(id) };
-        var key = keyValue(id); if (key) payload.apiKey = key;
-        if (id === 'custom') payload.baseUrl = String(($('ai-base-custom') && $('ai-base-custom').value) || '').trim();
-        saveBtn.disabled = true;
-        AI.saveSettings(payload).then(function (st) { renderStatus(st); aiToast(providerLabel(id) + ' settings saved', 'success'); })
-          .catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { saveBtn.disabled = false; });
-      });
-      if (testBtn) testBtn.addEventListener('click', function (e) {
-        e.preventDefault(); if (!AI) return;
-        testBtn.disabled = true;
-        AI.testConnection(id).then(function (res) { aiToast((res && res.ok ? 'Connection OK' : 'Connection failed') + (res && res.message ? ': ' + res.message : ''), res && res.ok ? 'success' : 'error'); return refresh(); })
-          .catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { testBtn.disabled = false; });
-      });
-      if (removeBtn) removeBtn.addEventListener('click', function (e) {
-        e.preventDefault(); if (!AI) return;
-        if (!window.confirm('Remove the saved key for ' + providerLabel(id) + '?')) return;
-        removeBtn.disabled = true;
-        AI.clearKey(id).then(function (st) { renderStatus(st); aiToast(providerLabel(id) + ' key removed', 'success'); })
-          .catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { removeBtn.disabled = false; });
-      });
-    });
-
-    ['groq','gemini'].forEach(function (id) {
-      var loadBtn = $('ai-models-' + id); if (!loadBtn) return;
-      loadBtn.addEventListener('click', function (e) {
-        e.preventDefault(); if (!AI) return; loadBtn.disabled = true;
-        AI.listModels(id).then(function (models) {
-          var sel = $('ai-model-' + id);
-          if (sel && sel.tagName === 'SELECT' && Array.isArray(models)) {
-            var current = sel.value; sel.innerHTML = '';
-            models.forEach(function (m) { var name = typeof m === 'string' ? m : (m && (m.id || m.name)); if (!name) return; var opt = document.createElement('option'); opt.value = name; opt.textContent = name; sel.appendChild(opt); });
-            if (current) sel.value = current;
-            aiToast(providerLabel(id) + ' models loaded', 'success');
-          }
-        }).catch(function (err) { aiToast(normalizeErr(err).message, 'error'); }).finally(function () { loadBtn.disabled = false; });
-      });
-    });
-
-    if (window.TDSettings && typeof TDSettings.onChange === 'function') {
-      TDSettings.onChange(function (e) { var d = e && e.detail; if (d && d.key === 'aiMode') refresh(); });
     }
-    refresh();
-  })();
+    var rm = document.querySelector('[data-ai-remove="' + id + '"]');
+    if (rm) {
+      rm.addEventListener('click', function () {
+        if (!AI) return;
+        DAC.ui.confirm.open({
+          title: 'Remove provider key',
+          message: 'Remove the saved key for this provider? You can paste it again at any time.',
+          confirmLabel: 'Remove key',
+          cancelLabel: 'Cancel',
+          danger: true
+        }).then(function (ok) {
+          if (!ok) return;
+          AI.clearKey(id).then(function () { aiToast('Provider key removed', 'success'); aiRefresh(); })
+            .catch(function (err) { aiToast(String((err && err.message) || err || 'Could not remove the key.'), 'error'); });
+        });
+      });
+    }
+    var modelsBtn = document.querySelector('[data-ai-models="' + id + '"]');
+    if (modelsBtn) {
+      modelsBtn.addEventListener('click', function () {
+        if (!AI) return;
+        var select = $('ai-models-' + id);
+        var msg = $('ai-models-msg-' + id);
+        modelsBtn.disabled = true;
+        if (msg) { msg.hidden = false; msg.className = 'ai-test-msg'; msg.textContent = 'Loading models...'; }
+        AI.listModels(id).then(function (models) {
+          models = Array.isArray(models) ? models : [];
+          if (select) {
+            select.textContent = '';
+            var placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = models.length ? 'Choose a model...' : 'No models';
+            select.appendChild(placeholder);
+            models.forEach(function (name) {
+              var option = document.createElement('option');
+              option.value = name;
+              option.textContent = name;
+              select.appendChild(option);
+            });
+            var current = String($('ai-model-' + id).value || '');
+            if (models.indexOf(current) >= 0) select.value = current;
+            select.hidden = models.length === 0;
+          }
+          if (msg) {
+            msg.hidden = false;
+            msg.className = 'ai-test-msg is-ok';
+            msg.textContent = models.length + ' models available for this key. Pick one below.';
+          }
+        }).catch(function (err) {
+          if (!msg) return;
+          msg.hidden = false;
+          msg.className = 'ai-test-msg is-error';
+          msg.textContent = String((err && err.message) || err || 'Could not load models.');
+        }).then(function () { modelsBtn.disabled = false; });
+      });
+    }
+    var modelSelect = $('ai-models-' + id);
+    if (modelSelect) {
+      modelSelect.addEventListener('change', function () {
+        var chosen = modelSelect.value;
+        if (!chosen || !AI) return;
+        $('ai-model-' + id).value = chosen;
+        AI.saveSettings({
+          provider: id,
+          apiKey: null,
+          model: chosen,
+          baseUrl: id === 'custom' ? String($('ai-base-custom').value || '').trim() : null
+        }).then(function () {
+          aiToast('Model set to ' + chosen, 'success');
+          aiRefresh();
+        }).catch(function (err) {
+          aiToast(String((err && err.message) || err || 'Could not save the model.'), 'error');
+        });
+      });
+    }
+  });
+  var aiConsent = $('ai-consent-input');
+  if (aiConsent && AI) {
+    aiConsent.addEventListener('change', function () {
+      var want = aiConsent.checked;
+      AI.saveSettings({ consent: want }).then(function () { aiRefresh(); })
+        .catch(function (err) {
+          aiConsent.checked = !want;
+          aiToast(String((err && err.message) || err || 'Could not save consent.'), 'error');
+        });
+    });
+  }
+  aiRefresh();
+
+  /* ---------- initial render from persisted settings ---------- */
   syncEverything();
   syncDarkReveal();
 })();

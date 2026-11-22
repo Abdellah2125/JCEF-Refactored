@@ -122,3 +122,73 @@ Four front-end additions, active only when running inside the JavaFX host:
 No service adapter, no backend IPC protocol, no URL analysis or scoring rules,
 and no settings/history behavior. Outside JavaFX (or with `?novirt=1`), all
 standard behavior and DOM fallback paths remain intact.
+
+## 2026-11-22: AI overview UI parity with DAC_Tauri
+
+The first AI port rebuilt the summary and settings cards with new markup and a
+new script block. The card did not match DAC_Tauri, and that script referenced
+DOM ids the markup did not have. The AI UI is now the DAC_Tauri version:
+
+- `index.html`, `settings.html`: recopied from DAC_Tauri (removes the UTF-8 BOM
+  and mojibake; restores the two-pane Threat Summary card and the
+  `ai-form-*` / `ai-state-*` settings card; About line returns to v1.0.3).
+  Re-added only the JCEF lines: `java-shim.js`, `java-perf.css`, and (dashboard
+  only) `virtualList.js`. The unrecorded framework banner and `idle-hint` were
+  dropped; neither exists in DAC_Tauri.
+- `css/pages/index.css`: DAC AI block restored, including
+  `#summary-card[data-ai-pane="ai"]{cursor:auto}`. Kept the three JCEF batch
+  rules: `.dash-batch-inner{overflow:hidden}`, `.batch-list` without
+  grid/gap, and `.batch-row` with `margin-bottom` and without
+  `content-visibility`.
+- `css/pages/settings.css`, `css/core.css`: byte-identical to DAC_Tauri again.
+- `js/pages/index.js`: DAC Threat Summary + AI block restored verbatim; the
+  JCEF virtual list, recent-table throttle, and batch progress timer are
+  unchanged. `aiReset(true)` is restored at single-scan start, batch start and
+  clear; `aiRefreshAvailability()` is restored at init.
+- `js/pages/settings.js`: DAC AI block restored verbatim; the `aiMode`
+  segmented-control sync in `TD.onChange` is restored.
+- `history.html`, `hardware.html`: recopied from DAC_Tauri for the same
+  BOM/mojibake fix; only `java-shim.js` and `java-perf.css` were re-added.
+- `js/pages/index.js` batch progress: the 250 ms coalescing timer could be
+  cleared by `finishBatch()` before painting the last sample, leaving the bar
+  frozen at its first tick (worse than DAC, which painted every event). The
+  first progress event now paints immediately and `finishBatch()` paints the
+  closed state before the timer is cleared, so the bar always reaches the
+  real final value.
+- `js/components/virtualList.js` batch overflow: the windowed list offset
+  scrolled rows with `padding-top` on the scroll box. With the global
+  `box-sizing:border-box`, that padding counts toward the list's own height
+  and defeats `max-height:21em`, so scrolling a long batch grew the list
+  (e.g. 336 px → 2061 px) and the absolutely positioned batch state spilled
+  past the result card; the page then scrolled instead of the list, which is
+  the slow/janky scroll users saw. The offset is now a `margin-top` on the
+  first rendered row, which stays inside the scroll content and never changes
+  the container's height. Fix verified in Chromium at 70 and 200 rows: list
+  stays 336 px, result state stays 475 px, no overflow at top/middle/bottom.
+
+Remaining JCEF-only front-end lines: the shim/perf/virtualList tags and the
+`index.js` performance paths above.
+
+## 2026-11-22: batch verdict indicators after row recycling
+
+The windowed batch list reuses row nodes for different indices, but
+`fillBatchRow` only rewrote the text and score. The indicator itself (green
+check, % wheel, not-verified ring) stayed from whatever risk the node last
+showed, so a pooled wheel row displayed a Low result as a green 15% wheel and
+a pooled check row turned Medium/High results into a green check. Unverified
+and error rows also shared one `na` template, so virtualized "Not verified"
+rows lost their warning glyph.
+
+- `js/pages/index.js`: added `indicatorKind` / `buildRowIndicator` (extracted
+  from `batchRowDom`, which now calls it), tagged the indicator with
+  `data-ind`, and made `fillBatchRow` replace the indicator when the pooled
+  node's shape differs from the record's risk. Templates are now keyed by
+  `rowShapeKey` with separate `unverified` and `error` entries.
+- Verified in headless Chromium with a 75-row mixed CSV (low, medium, high,
+  not verified, error) scrolled top-to-bottom and back: every rendered row
+  carried the indicator of its own risk (75/75 covered, 0 mismatches), the
+  list stayed at its 336 px cap, and a 20-row plain-DOM batch matched too.
+- High-risk rings reading 99% is not a display bug: `Scorer` saturates the
+  display score at `min(points * 15, 99)` (same rule as the Rust scorer), so
+  items with 7+ rule points show 99%.
+
