@@ -6,24 +6,27 @@
 
 /* Layout/paint/style containment for repeated batch rows. */
 html.is-javafx .batch-row.is-contained {
-  contain: layout paint style;
-  contain-intrinsic-size: auto 5em;
+    contain: layout paint style;
+    contain-intrinsic-size: auto 5em;
 }
 
 /* Rows are recycled while scrolling, so the stagger entrance must never replay. */
-html.is-javafx .batch-row { animation: none; opacity: 1; }
+html.is-javafx .batch-row {
+    animation: none;
+    opacity: 1;
+}
 
 /* TEMP (user request): remove gradient + color-mix border to test scroll perf. */
 html.is-javafx .batch-row {
-  background-image: none;
-  border-color: var(--border);
-  box-shadow: inset 3px 0 0 var(--risk-color, var(--na));
+    background-image: none;
+    border-color: var(--border);
+    box-shadow: inset 3px 0 0 var(--risk-color, var(--na));
 }
 
 /* Same containment for the recent-results table rows (five rows, repainted
    whenever the table updates during a batch). */
 html.is-javafx .dash-results tbody tr {
-  contain: layout style;
+    contain: layout style;
 }
 
 /* Idle cost: the dashboard's decorative loops (scan dots, chip pulse, hero
@@ -32,5 +35,5 @@ html.is-javafx .dash-results tbody tr {
 html.is-javafx.td-motion-paused *,
 html.is-javafx.td-motion-paused *::before,
 html.is-javafx.td-motion-paused *::after {
-  animation-play-state: paused !important;
+    animation-play-state: paused !important;
 }

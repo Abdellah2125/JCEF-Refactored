@@ -13,18 +13,18 @@
 /* Single source of truth for theme-switch durations (allowlist A: +40%).
    js/theme.js reads --td-fade-duration with a 560ms fallback. */
 :root {
-  --td-vt-duration: 700ms;
-  --td-fade-duration: 560ms;
+    --td-vt-duration: 700ms;
+    --td-fade-duration: 560ms;
 }
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+    animation: none;
+    mix-blend-mode: normal;
 }
 
 ::view-transition-new(root) {
-  /* WAAPI drives the reveal (see js/theme.js); CSS keeps animation:none. */
+    /* WAAPI drives the reveal (see js/theme.js); CSS keeps animation:none. */
 }
 
 /* Snap fix 2.3a: while a switch runs, freeze the gestures that can resize
@@ -32,8 +32,8 @@
    Scoped to td-switching (added/removed by js/theme.js), reversible, and
    it never changes layout. Removed automatically with the class. */
 html.td-switching {
-  touch-action: none;
-  overscroll-behavior: none;
+    touch-action: none;
+    overscroll-behavior: none;
 }
 
 /* td-vt-reveal keyframes removed: WAAPI now animates clip-path on
@@ -47,27 +47,32 @@ html.td-switching {
    progress bars, result rings, batch pills and layout cannot jitter on a
    theme switch. The html element itself is covered by the first selector:
    it paints --bg directly, so its background-color must transition too. */
-:where(html.td-theme-fading, html.td-theme-fading *,
-       html.td-theme-fading *::before, html.td-theme-fading *::after) {
-  transition: background-color var(--td-fade-duration, 560ms) ease,
-              color var(--td-fade-duration, 560ms) ease,
-              border-color var(--td-fade-duration, 560ms) ease,
-              fill var(--td-fade-duration, 560ms) ease,
-              stroke var(--td-fade-duration, 560ms) ease;
+:where(
+    html.td-theme-fading,
+    html.td-theme-fading *,
+    html.td-theme-fading *::before,
+    html.td-theme-fading *::after
+) {
+    transition:
+        background-color var(--td-fade-duration, 560ms) ease,
+        color var(--td-fade-duration, 560ms) ease,
+        border-color var(--td-fade-duration, 560ms) ease,
+        fill var(--td-fade-duration, 560ms) ease,
+        stroke var(--td-fade-duration, 560ms) ease;
 }
 
 /* Belt and braces, CSS-side: if reduced motion is requested while the
    animated paths still run (js/theme.js already gates on the same query
    plus html[data-motion="reduced"]), flatten everything to zero. */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-new(root) {
-    animation: none;
-  }
+    ::view-transition-new(root) {
+        animation: none;
+    }
 
-  html.td-theme-fading,
-  html.td-theme-fading *,
-  html.td-theme-fading *::before,
-  html.td-theme-fading *::after {
-    transition-duration: 0ms !important;
-  }
+    html.td-theme-fading,
+    html.td-theme-fading *,
+    html.td-theme-fading *::before,
+    html.td-theme-fading *::after {
+        transition-duration: 0ms !important;
+    }
 }

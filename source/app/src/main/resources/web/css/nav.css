@@ -39,16 +39,21 @@ html[data-nav-style="contrast"] .navlink[aria-current="page"],
 html[data-nav-style="contrast"] .navlink.is-current,
 html[data-nav-style="invert"] .navlink[aria-current="page"],
 html[data-nav-style="invert"] .navlink.is-current {
-  background: var(--navlink-icon);             /* dark circle in dark themes, light in light */
-  color: var(--navlink-bg);                    /* swapped icon tone (white in dark themes) */
-  outline: none;                               /* kill the offset accent ring for THIS selector only */
-  box-shadow: 0 0 0 2px var(--border-strong);  /* thin contrasting border, hugging the edge */
-  transform: scale(1.0833);                    /* tuned: (44 + 2×2) × 1.0833 ≈ 52 = ring outer Ø */
-  z-index: 2;                                  /* above neighbours (nothing overlaps anyway) */
-  transition: transform 180ms var(--ease-out),
-              background-color 180ms var(--ease-out),
-              color 180ms var(--ease-out),
-              box-shadow 180ms var(--ease-out);
+    background: var(
+        --navlink-icon
+    ); /* dark circle in dark themes, light in light */
+    color: var(--navlink-bg); /* swapped icon tone (white in dark themes) */
+    outline: none; /* kill the offset accent ring for THIS selector only */
+    box-shadow: 0 0 0 2px var(--border-strong); /* thin contrasting border, hugging the edge */
+    transform: scale(
+        1.0833
+    ); /* tuned: (44 + 2×2) × 1.0833 ≈ 52 = ring outer Ø */
+    z-index: 2; /* above neighbours (nothing overlaps anyway) */
+    transition:
+        transform 180ms var(--ease-out),
+        background-color 180ms var(--ease-out),
+        color 180ms var(--ease-out),
+        box-shadow 180ms var(--ease-out);
 }
 
 /* Keyboard focus stays distinguishable in contrast mode: the global
@@ -58,6 +63,6 @@ html[data-nav-style="contrast"] .navlink[aria-current="page"]:focus-visible,
 html[data-nav-style="contrast"] .navlink.is-current:focus-visible,
 html[data-nav-style="invert"] .navlink[aria-current="page"]:focus-visible,
 html[data-nav-style="invert"] .navlink.is-current:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
