@@ -125,7 +125,7 @@ public final class CsvParser {
                     items.add(item);
                 }
             }
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException e) {
             // Preserve already parsed rows and represent the malformed record
             // as NotVerified instead of silently dropping it or crashing the batch.
             items.add(malformedRow(Math.max(1, rowNum + 1)));
