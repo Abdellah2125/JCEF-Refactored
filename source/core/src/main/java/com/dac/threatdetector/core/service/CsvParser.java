@@ -47,7 +47,7 @@ public final class CsvParser {
         long size;
         try {
             size = Files.size(path);
-        } catch (IOException e) {
+        } catch (IOException | IllegalStateException e) {
             throw ThreatException.io(String.valueOf(e.getMessage()));
         }
         ensureUsableCsv("", size);
