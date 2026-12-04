@@ -20,8 +20,8 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
   "Analyzing" rows that resolve in place; leftover rows settle as NotVerified.
 - Real Windows JCEF E2E: **PASS**; actual file input → FileReader → Java bridge →
   batch engine → 10 rendered rows; Clear-during-read regression also passes.
-- Real JCEF 500-row benchmark: **PASS**; 4,015 ms, 124.53 end-to-end rows/s,
-  0 frames over 32 ms in streaming and scroll phases; 500 logical rows rendered.
+- Real JCEF 500-row benchmark: **3/3 PASS**; mean 4,017 ms and 124.47
+  end-to-end rows/s; 500 logical rows rendered in every run.
 
 ## Phase log
 
@@ -34,16 +34,18 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
   `jcef-perf-report.json`.
 - Assertions require no navigation, all 500 item-done events, 500 logical rows,
   and correct virtual-list look/ARIA checks for rows 0, 1, 250 and 499.
-- Windows CI run `47442237212`, commit
-  `27b2bbc9f63d497b5c117e7b33af47542abbd8be`: core 56/56, app 10/10, frontend
-  adapter 3/3, full Maven verification success, JCEF 10-row E2E pass, and JCEF
-  500-row performance pass.
-- Measured warm-runtime page ready 1,226 ms; 500-row batch/UI completion 4,015 ms
-  (124.53 end-to-end rows/s); average streaming frame 15.63 ms; zero frames over
-  32 ms; scroll average 15.60 ms; zero frames over 32 ms. No diagnostic JS errors.
-- Archived report artifact: `jcef-verification-and-performance-reports`, ID
-  `15897752520`. Full details and the non-comparable JavaFX baseline caveat are
-  recorded in `PERF_REPORT.md`.
+- Windows CI runs `47442237212`, `47443723751` and `47443897361` all passed
+  the 500-row JCEF benchmark. The latest full verification run is
+  `47443897361` (commit `a08fa0c0ada0d4346456c5adebabc469f89f05b9`): core 56/56,
+  app 10/10, frontend adapter 3/3, full Maven verification success, JCEF 10-row
+  E2E pass and JCEF performance pass.
+- Across three samples, mean batch/UI completion was 4,017 ms (124.47
+  end-to-end rows/s). Streaming frame averages ranged 15.63--15.94 ms, with
+  zero or one frame over 32 ms; scroll average was 15.60 ms with zero long
+  frames. Every run rendered 500 logical rows and passed all look checks.
+- Latest archived report artifact: `jcef-verification-and-performance-reports`,
+  ID `15898598112`. Full details and the non-comparable JavaFX baseline caveat
+  are recorded in `PERF_REPORT.md`.
 
 ### Phase 6 - CSV startup/cancellation races and real JCEF verification (2026-12-04)
 
@@ -184,7 +186,7 @@ java -jar app\target\threat-detector-java-1.0.0-all.jar --theme-debug
 ## Evidence
 
 - `docs/ai/TEST_MATRIX.md` - G1-G7 detail, Rust-to-JUnit mapping, frontend race
-  tests, JCEF E2E, and Chromium performance evidence.
+  tests, JCEF E2E, and repeated Chromium performance evidence.
 - `docs/ai/evidence/checks.log` - last full gate output.
 - `docs/ai/evidence/smoke-test-report.json` - last smoke report.
 - `docs/ai/evidence/compat-report.json` - last WebView audit.
