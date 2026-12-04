@@ -33,7 +33,23 @@ public final class MessageRules {
                     "Vague or unsolicited action request", 1),
             new PhraseRule(List.of("account", "security settings", "credentials"),
                     "account_reference",
-                    "Message references user account or security credentials", 1));
+                    "Message references user account or security credentials", 1),
+            // Direct requests for authentication secrets are high-risk indicators.
+            // Keep these phrases specific to an instruction/request to reduce false positives.
+            new PhraseRule(List.of(
+                    "enter your password", "type your password", "input your password",
+                    "provide your password", "send your password", "share your password",
+                    "submit your password", "confirm your password", "verify your password",
+                    "enter the password", "provide your credentials", "share your credentials",
+                    "send your credentials", "enter your otp", "share your otp", "send your otp",
+                    "provide your otp", "enter the otp", "enter your pin", "share your pin",
+                    "send your pin", "provide your pin", "enter the pin",
+                    "share your one-time password", "send your one-time password",
+                    "provide your one-time password", "enter your verification code",
+                    "share your verification code", "send your verification code",
+                    "enter your security code", "share your security code"),
+                    "credential_request",
+                    "Direct request for a password, PIN, OTP, or authentication code", 5));
 
     private MessageRules() {
     }
