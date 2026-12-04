@@ -241,15 +241,15 @@ integration separately through Windows CI.
 \toprule
 \textbf{Technology} & \textbf{Role in the application}\\
 \midrule
-Java 22 & Main implementation language; virtual threads and standard concurrency APIs.\\
-Maven & Multi-module build, dependency management and test execution.\\
-JCEF / Chromium 135 & Packaged desktop browser runtime for the production-style shell.\\
+Java 22 & Main implementation language; virtual threads and standard concurrency APIs \cite{java22,concurrency}.\\
+Maven & Multi-module build, dependency management and test execution \cite{maven}.\\
+JCEF / Chromium 135 & Packaged desktop browser runtime for the production-style shell \cite{jcef,chromium}.\\
 Swing / AWT & Native desktop window hosting the heavyweight JCEF browser component.\\
 HTML, CSS and JavaScript & Shared interface, forms, CSV interactions, result rendering and event handling.\\
 Jackson & JSON serialization between the browser page and Java bridge.\\
-Apache Commons CSV & Parsing CSV documents, including quoted fields and multiline records.\\
-JUnit 5 and Node.js 22 & Java unit/regression tests and frontend adapter race tests.\\
-GitHub Actions & Reproducible Linux build/tests and Windows JCEF end-to-end verification.\\
+Apache Commons CSV & Parsing CSV documents, including quoted fields and multiline records \cite{commonscsv}.\\
+JUnit 5 and Node.js 22 & Java unit/regression tests and frontend adapter race tests \cite{junit}.\\
+GitHub Actions & Reproducible Linux build/tests and Windows JCEF end-to-end verification \cite{githubactions}.\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -263,7 +263,9 @@ web host, Java bridge and web resources.
 
 The browser page communicates through a small JavaScript compatibility shim.
 The shim exposes the command/event surface expected by the existing frontend,
-but the runtime is Java and JCEF: this is not a Rust/Tauri backend. JCEF calls
+but the runtime is Java and JCEF: this is not a Rust/Tauri backend. The bridge,
+IPC and concurrency contracts are documented in the project architecture notes
+\cite{projectdocs}. JCEF calls
 are transported through \texttt{CefMessageRouter}; the bridge executes work
 outside the browser UI thread and returns serialized replies and events to the
 page.
