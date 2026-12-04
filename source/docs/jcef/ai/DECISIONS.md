@@ -46,13 +46,18 @@ normalized string for the `long_url` rule. It performs no DNS or network access.
 The 562-input differential test proves equivalence for the shipped corpus and
 edge cases.
 
-## D7 - CSV parser: line-oriented, two dialects
+## D7 - CSV parser: document-level parsing, two dialects
 
-`CsvParser` uses Commons CSV per line to mirror the Rust parser's flexible-width,
-per-record behavior. It recognizes the typed `id,input_type,content` dialect and
-the plain first-column dialect, consumes a header only when recognized, tolerates
-BOM/blank lines/CRLF, and turns bad rows into typed `NotVerified` items. File
-size and row-count violations abort the file with a typed error.
+`CsvParser` parses the complete CSV document with Commons CSV rather than
+splitting physical lines first. This is required by CSV syntax: a quoted field
+may legally contain commas, quotes, and newline characters. It recognizes the
+typed `id,input_type,content` dialect and the plain first-column dialect,
+consumes a header only when recognized, tolerates BOM/blank lines/CRLF, and
+turns invalid typed rows into typed `NotVerified` items. A malformed parser
+record is represented as a `NotVerified` row when Commons CSV reports a
+recoverable parsing error. File-size and row-count violations abort the file
+with a typed error. Regression tests cover quoted multiline fields in both
+supported dialects.
 
 ## D8 - Virtual threads + fair semaphore
 
