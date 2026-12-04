@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Latest complete CI gate: 2026-12-04, commit `664f9b8d3d387c4340e850e39173a88af110dc27`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E and performance: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**; final report PDF: **PASS (14 main pages)**. Status: **G1-G8 PASS**.
+Latest complete CI gate: 2026-12-04, commit `646aaf1471451ebc72f71538522884b199c8f177`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E and performance: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**; final report PDF: **PASS (14 main pages)**. Status: **G1-G8 PASS**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -224,8 +224,8 @@ errors were recorded. Page-ready measurements (1,212--1,602 ms) use a warm
 CEF runtime and exclude first-time download/extraction.
 
 Representative baseline artifact: `jcef-verification-and-performance-reports`
-(ID `15899328230`). The final complete CI run `47445129268` reran JCEF E2E and
-performance and archived another report (artifact ID `15899328230`). See
+(ID `15899328230`). The latest complete CI run `47447115065` reran JCEF E2E and
+performance and archived the final reports (artifact ID `15901195519`). See
 `docs/ai/PERF_REPORT.md` for the detailed method and limitations. Throughput is end-to-end UI performance, not raw engine speed;
 JavaFX measurements from a different machine/date are not an A/B comparison.
 
@@ -243,11 +243,11 @@ Sprint 02 only). The Windows/Linux report job compiles the LaTeX source,
 resolves references, and enforces the main-content page limit.
 
 Verified in final complete CI run
-[47445129268](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47445129268):
+[47447115065](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47447115065):
 **14 main-content pages**, **20 total PDF pages** including cover, contents,
 lists and references. The required 12--15 main-page range passed.
 
-PDF artifact: `course-project-report-pdf` (artifact ID `15900061430`).
+PDF artifact: `course-project-report-pdf` (artifact ID `15900801276`).
 The cover still contains two intentional placeholders for the full names of
 all group members and the official submission date; replace them before
 submitting the report.
