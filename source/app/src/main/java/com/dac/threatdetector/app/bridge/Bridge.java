@@ -524,6 +524,10 @@ public final class Bridge implements AutoCloseable {
         return "batch-" + System.currentTimeMillis() + "-" + BATCH_SEQUENCE.incrementAndGet();
     }
 
+    private static long nowMs() {
+        return System.currentTimeMillis();
+    }
+
     @Override
     public void close() {
         // Signal active batch engines before interrupting bridge workers.
