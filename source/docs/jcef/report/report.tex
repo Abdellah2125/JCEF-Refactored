@@ -343,7 +343,8 @@ The concurrency design follows four principles:
   counts and progress totals.
   \item \textbf{Thread-safe coordination:} cancellation uses an atomic token;
   event subscriptions use concurrent collections; the bridge outbox is guarded
-  by a dedicated lock.
+  by a dedicated lock. The ordered outbox coalesces replaceable progress
+  snapshots under pressure while preserving item results and command replies.
   \item \textbf{Failure isolation:} an exception in one item becomes a typed
   \texttt{NotVerified} result for that item instead of terminating the entire batch.
 \end{enumerate}
@@ -448,7 +449,7 @@ configured concurrency limit. The completion service returns results as soon
 as each task finishes, so the UI does not have to wait for input order.
 
 \begin{lstlisting}[caption={Core concurrency primitives used by the batch engine},label={lst:engine}]
-Semaphore semaphore = new Semaphore(concurrencyLimit, true);
+Semaphore semaphore = new Semaphore(Math.max(1, concurrencyLimit), true);
 ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 CompletionService<ItemResult> completion =
     new ExecutorCompletionService<>(executor);
