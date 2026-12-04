@@ -22,6 +22,11 @@ public final class BatchRegistry {
         return true;
     }
 
+    /** Cooperatively cancels every batch still registered during application shutdown. */
+    public void cancelAll() {
+        tokens.values().forEach(CancellationToken::cancel);
+    }
+
     public void remove(String batchId) {
         tokens.remove(batchId);
     }
