@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Local heuristic message rules, translated 1:1 from message_rules.rs. */
+/** Local heuristic message rules for suspicious messages and embedded links. */
 public final class MessageRules {
 
     /** Fires when any phrase occurs in the lowercased message. */
