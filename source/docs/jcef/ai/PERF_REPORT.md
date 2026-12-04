@@ -250,7 +250,7 @@ microbenchmark.
 | Page ready | 1,212--1,602 ms across the four runs |
 | Workload | 500 rows from `stress_500.csv`, fast UI preset |
 | Runs | [47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212), [47443723751](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751), [47443897361](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361), [47444417532](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47444417532) |
-| Latest report artifact | `jcef-verification-and-performance-reports` (artifact ID 15898473616) |
+| Representative baseline artifact | `jcef-verification-and-performance-reports` (artifact ID 15898473616) |
 
 ### Repeated 500-row results
 
@@ -300,4 +300,6 @@ java -jar app\target\threat-detector-java-1.0.0-all.jar --perf-jcef
 
 The CI command writes `jcef-perf-report.json` using
 `-Dtd.verify.out=jcef-perf-report.json`. The harness runs automatically in the
-Windows CI job after the 10-row JCEF functional smoke.
+Windows CI job after the 10-row JCEF functional smoke. The final full project
+verification run `47445129268` also reran the JCEF smoke and benchmark and
+archived a fresh JSON report (artifact ID `15899328230`).
