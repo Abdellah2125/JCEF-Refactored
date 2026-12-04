@@ -29,6 +29,7 @@
 \usepackage{titlesec}
 \usepackage{fancyhdr}
 \usepackage{hyperref}
+\usepackage{refcount}
 \usepackage{url}
 
 % ---------- Visual identity ----------
@@ -471,7 +472,7 @@ entire result list after every worker finishes.
 Cancellation is cooperative. The UI sends \texttt{cancel\_batch}; the bridge
 signals a \texttt{CancellationToken}, and workers check it before starting and
 between processing stages. An item that started but was cancelled is marked
-\texttt{NotVerified(BatchCancelled)}. An item that never started is not
+\texttt{NotVerified}\allowbreak\texttt{(BatchCancelled)}. An item that never started is not
 reported as a completed analysis. The terminal batch event reports the number
 of results actually delivered.
 
@@ -681,15 +682,15 @@ The latest JSON report is archived with CI artifact
 \texttt{15898473616}).
 
 These values describe end-to-end UI throughput for the selected fixture and
-CI runner; they include parsing, bridge delivery, analysis, UI updates and
-the configured per-item delay. They are not raw analyzer throughput. The
-JavaFX and JCEF measurements were captured on different machines/dates and
-are not a controlled A/B comparison. The four JCEF runs are available at
-\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212},
-\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751},
-\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361}
+CI runner; they include parsing, bridge delivery, analysis, UI updates and the
+configured per-item delay. They are not raw analyzer throughput. The JavaFX
+and JCEF measurements were captured on different machines/dates and are not
+a controlled A/B comparison. The four JCEF runs are available as
+\href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212}{run 47442237212},
+\href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751}{run 47443723751},
+\href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361}{run 47443897361}
 and
-\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47444417532}.
+\href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47444417532}{run 47444417532}.
 
 \subsection{Challenges and Solutions}
 Several defects were identified and corrected during regression hardening:
@@ -739,7 +740,7 @@ workload, runtime and measurement boundaries are stated clearly.
 % ============================================================
 % 8. CONCLUSION AND FUTURE WORK
 % ============================================================
-\section{Conclusion and Future Work}
+\section[Conclusion and Future Work]{Conclusion and\\Future Work}
 The project delivered a desktop threat-detection application that supports
 single URL/message analysis and CSV batch processing. The rule-based engine
 uses explainable indicators and cumulative scoring, while keeping
@@ -822,5 +823,5 @@ IPC contract, test matrix, performance report and implementation log.
 Repository: \url{https://github.com/Abdellah2125/JCEF-Refactored}
 \end{thebibliography}
 
-\AtEndDocument{\typeout{REPORT_MAIN_PAGES=\pageref{main-end}}}
+\AtEndDocument{\typeout{REPORT_MAIN_PAGES=\getpagerefnumber{main-end}}}
 \end{document}
