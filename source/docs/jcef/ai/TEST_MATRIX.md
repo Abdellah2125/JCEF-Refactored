@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Last full gate run: 2026-12-04 (local, bundled Java 22.0.2). Status: **G1-G5 PASS**.
+Latest automated CI gate: 2026-12-04, commit `83003fe34898b85612db94ee35ab3be90cab7bc7`, Temurin Java 22.0.2. Core tests: **56 passed**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G5 PASS, with the added regression coverage below**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -37,7 +37,7 @@ same-intent JUnit test. The captured list is
 | `url_rules::tests` | 8 | `UrlRulesTest` | 8 |
 | `csv_parser::tests` | 8 | `CsvParserTest` | 8 twins + 1 fixture test |
 | `dataset_test::test_ten_row_dataset_acceptance` | 1 | `DatasetTest` | 1 |
-| `engine_test` | 4 | `EngineTest` | 4 |
+| `engine_test` | 4 | `EngineTest` | 4 matching tests (6 total after added regressions) |
 | `invariants_test` | 2 | `InvariantsTest` | 2 |
 
 Name map:
@@ -61,11 +61,13 @@ Name map:
 - Invariants: `test_not_verified_invariants_sweep`,
   `test_oversized_input_invariant`.
 
-Java adds beyond the Rust suite: `BatchRegistryTest` (1),
-`EngineConcurrencyTest` (3), `ParityTest` (1), `InputTypeWireTest` (2), and the
-`bad_rows.csv` fixture test (1). Current total across the full reactor:
-**56 tests in 13 suites, 0 failures** (Java 22.0.2 bundled runtime,
-2026-12-04).
+Java adds beyond the Rust suite: `BatchRegistryTest` (2),
+`EngineConcurrencyTest` (3), `ParityTest` (1), `InputTypeWireTest` (2),
+`MessageRulesTest` (4), the `bad_rows.csv` fixture test (1), two additional
+`EngineTest` regression cases, and the quoted-multiline CSV cases. The latest
+Core CI run reports **56 tests, 0 failures, 0 errors, 0 skipped** across 13
+JUnit suites. The separate full multi-module job completed `mvn clean verify`
+with **BUILD SUCCESS** on the same commit (Temurin Java 22.0.2, 2026-12-04).
 
 ```bat
 mvn -q clean verify
@@ -106,9 +108,13 @@ Goldens: `core/src/test/resources/golden/rust_golden.jsonl`.
   one done per item, start before done, final progress reports 60, and
   `batch-done` is the last event.
 
-`EngineTest` also covers: every item delivered with monotonic final progress,
+`EngineTest` additionally covers: every item delivered with monotonic final progress,
 pre-cancelled batch starts nothing, mid-batch cancel stops early and closes with
-`count == delivered`, and a fresh batch after cancel is independent.
+`count == delivered`, a fresh batch after cancel is independent, interrupted aggregator
+termination still emits one terminal event and interrupts owned analyzer workers, and
+varying batch sizes `{1, 100, 1000, 5000}` under concurrency limits `{1, 8, 32}`
+preserve every unique result and terminal event. The varying-size test is a correctness
+regression test, not a throughput benchmark.
 
 Per-item UI progress is now driven by the same `onItemStart` stream:
 `analysis:item-start` creates a neutral "Analyzing" row, `analysis:item-done`
