@@ -1,4 +1,4 @@
-# Performance report - Threat Detector (JavaFX)
+# Performance report - Threat Detector (JavaFX WebView and JCEF)
 
 Measured 2026-11-19 on Jad's Windows desktop.
 Method: `java -jar app\target\threat-detector-java-1.0.0-all.jar --perf`
@@ -228,3 +228,75 @@ java -jar app\target\threat-detector-java-1.0.0-all.jar --compat-audit
 
 Artifacts: `perf-report.json`, `compat-report.json`; copies in
 `docs/ai/evidence/`.
+
+## JCEF / Chromium end-to-end baseline (2026-12-04)
+
+Measured in the Windows CI job using the actual packaged JCEF launcher and the
+same 500-row `stress_500.csv` fixture and shared `harness/perf.js` phases. This is
+an end-to-end UI workflow measurement: file-drop handler, CSV parsing, Java
+bridge, concurrent engine, event delivery, virtualized row rendering, and list
+scrolling. It is not a core-only microbenchmark.
+
+### Environment and scope
+
+| Item | Value |
+|---|---|
+| CI runner | GitHub Actions `windows-latest` |
+| Java | Temurin 22 |
+| Runtime | JCEF / Chromium 135 |
+| Viewport | 1028 x 661 CSS pixels |
+| CEF state | Warm runtime; the preceding JCEF smoke step initialized the bundle |
+| Page ready | 1,226 ms from process start to main-frame load end |
+| Workload | 500 rows from `stress_500.csv`, fast UI preset |
+| CI run | [47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212) |
+| Artifact | `jcef-verification-and-performance-reports` (artifact ID 15897752520) |
+
+### Results
+
+| Phase / metric | Result |
+|---|---:|
+| Idle frame average / p95 / max | 15.63 / 15.70 / 15.70 ms |
+| Theme switch frame average / p95 | 15.63 / 15.70 ms |
+| 500-row batch + UI completion | 4,015 ms |
+| End-to-end throughput | **124.53 rows/second** |
+| Batch streaming frame average / p95 / max | 15.63 / 15.70 / 15.70 ms |
+| Streaming frames over 32 ms | **0** |
+| Item-done events / progress events | 500 / 63 |
+| Logical rendered rows | 500 |
+| Active DOM rows at batch completion | 5 |
+| Scroll frame average / p95 / max | 15.60 / 15.70 / 15.70 ms |
+| Scroll frames over 32 ms | **0** |
+| Active DOM rows during scroll | 14 |
+| Scroll range | 36,469 px |
+| Render wait after batch-done | 0 ms |
+
+Virtual-list look checks passed for rows 0, 1, 250, and 499. The report recorded
+no navigation, no diagnostic JavaScript errors, and `ok=true`.
+
+### Interpretation and limits
+
+- The 500-row workload completed with all 500 item events and 500 logical rows;
+  the DOM stayed virtualized to 5 rows at completion and 14 at the largest
+  observed scroll window.
+- The observed 124.53 rows/second is end-to-end throughput for this fixture and
+  runner. It includes the configured per-item UI delay and bridge/UI work; it
+  must not be described as raw analyzer throughput.
+- The 1,226 ms page-ready figure is a warm-runtime launch measurement. It does
+  not include first-time CEF download/extraction.
+- The JavaFX measurements above were captured on a different Windows desktop
+  and date. They are separate baselines, not a controlled A/B comparison; no
+  speedup claim between WebKit and Chromium is justified by these runs.
+- This is one CI sample, not a cross-device performance guarantee. Repeated
+  measurements on the target deployment hardware are still useful before
+  setting formal performance thresholds.
+
+### Reproduce
+
+```bat
+mvn -q -pl app -am package -DskipTests
+java -jar app\target\threat-detector-java-1.0.0-all.jar --perf-jcef
+```
+
+The CI command writes `jcef-perf-report.json` using
+`-Dtd.verify.out=jcef-perf-report.json`. The harness is also run automatically
+in the Windows CI job after the 10-row JCEF functional smoke.
