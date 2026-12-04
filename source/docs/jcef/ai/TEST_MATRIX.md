@@ -203,26 +203,28 @@ CI jobs on `windows-latest` run the actual packaged JCEF application. Each
 run first passes the 10-row file-input / FileReader / Java bridge / Clear E2E
 smoke, then launches the same Chromium page in `--perf-jcef` mode.
 
-Three verified performance samples:
+Four verified performance samples:
 
 | CI run | Batch + UI completion | Throughput | Streaming frames >32 ms |
 |---|---:|---:|---:|
 | [47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212) | 4,015 ms | 124.53 rows/s | 0 |
 | [47443723751](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751) | 4,020 ms | 124.38 rows/s | 1 |
 | [47443897361](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361) | 4,016 ms | 124.50 rows/s | 1 |
+| [47444417532](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47444417532) | 3,981 ms | 125.60 rows/s | 0 |
 
-Mean: **4,017 ms** and **124.47 end-to-end rows/second**. Streaming frame
-averages ranged from 15.63 to 15.94 ms; the maximum observed frame was
-46.9 ms. Scrolling averaged 15.60 ms with no frames over 32 ms.
+Mean: **4,008 ms** and **124.75 end-to-end rows/second**. Streaming frame
+averages ranged from 15.62 to 15.94 ms; two runs had one frame over 32 ms,
+and two had none. Scrolling averaged 15.60--15.61 ms with no frames over
+32 ms.
 
-All three runs recorded 500 item-done events and 500 logical rows, with 5
+All four runs recorded 500 item-done events and 500 logical rows, with 5
 active DOM rows at completion and 14 during scroll. Virtual-list look checks
 passed for rows 0, 1, 250 and 499; no navigation or JavaScript diagnostic
-errors were recorded. The page-ready measurements (1,226--1,602 ms) use a warm
+errors were recorded. Page-ready measurements (1,212--1,602 ms) use a warm
 CEF runtime and exclude first-time download/extraction.
 
-Artifact: `jcef-verification-and-performance-reports` (latest artifact ID
-`15898598112`). See `docs/ai/PERF_REPORT.md` for the detailed method and
+Latest artifact: `jcef-verification-and-performance-reports` (ID
+`15898473616`). See `docs/ai/PERF_REPORT.md` for the detailed method and
 limitations. Throughput is end-to-end UI performance, not raw engine speed;
 JavaFX measurements from a different machine/date are not an A/B comparison.
 
