@@ -109,6 +109,8 @@ public final class Engine {
         CompletionService<ItemResult> completion = new ExecutorCompletionService<>(executor);
         List<Future<ItemResult>> futures = new ArrayList<>();
         int submitted = 0;
+        List<ItemResult> allResults = new ArrayList<>(total);
+        boolean batchDoneEmitted = false;
 
         try {
             for (CsvRowItem item : items) {
@@ -158,7 +160,6 @@ public final class Engine {
                 submitted++;
             }
 
-            List<ItemResult> allResults = new ArrayList<>(total);
             long lastFlush = System.nanoTime();
             int doneCount = 0;
 
@@ -167,6 +168,7 @@ public final class Engine {
                 try {
                     result = completion.take().get();
                 } catch (InterruptedException e) {
+                    cancelToken.cancel();
                     Thread.currentThread().interrupt();
                     throw ThreatException.cancelled();
                 } catch (ExecutionException e) {
@@ -190,13 +192,22 @@ public final class Engine {
             }
 
             long finalTs = System.currentTimeMillis();
+            batchDoneEmitted = true;
             sink.onBatchDone(allResults.size(),
                     allResults.stream().map(r -> r.toIpcShape(finalTs)).toList());
             return allResults;
         } finally {
-            executor.shutdown();
+            // The engine owns these per-item workers. If the aggregator is
+            // interrupted or a sink callback fails, do not leave analyzers
+            // running after the batch has terminated.
+            executor.shutdownNow();
             for (Future<ItemResult> future : futures) {
-                future.cancel(false);
+                future.cancel(true);
+            }
+            if (!batchDoneEmitted) {
+                long finalTs = System.currentTimeMillis();
+                sink.onBatchDone(allResults.size(),
+                        allResults.stream().map(r -> r.toIpcShape(finalTs)).toList());
             }
         }
     }

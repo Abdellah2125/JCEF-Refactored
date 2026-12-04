@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -32,11 +33,13 @@ public final class WebHost implements AutoCloseable {
     private static final byte[] NOT_FOUND = "Not found".getBytes(StandardCharsets.UTF_8);
 
     private final HttpServer server;
+    private final ExecutorService requestExecutor;
     private final Path root;
     private final int port;
 
-    private WebHost(HttpServer server, Path root, int port) {
+    private WebHost(HttpServer server, ExecutorService requestExecutor, Path root, int port) {
         this.server = server;
+        this.requestExecutor = requestExecutor;
         this.root = root;
         this.port = port;
     }
@@ -56,10 +59,16 @@ public final class WebHost implements AutoCloseable {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             port = server.getAddress().getPort();
         }
-        WebHost host = new WebHost(server, root, port);
-        server.createContext("/", host::handle);
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.start();
+        ExecutorService requestExecutor = Executors.newVirtualThreadPerTaskExecutor();
+        WebHost host = new WebHost(server, requestExecutor, root, port);
+        try {
+            server.createContext("/", host::handle);
+            server.setExecutor(requestExecutor);
+            server.start();
+        } catch (RuntimeException | Error startupFailure) {
+            requestExecutor.shutdownNow();
+            throw startupFailure;
+        }
         LOG.info("Web host ready at " + host.baseUrl());
         return host;
     }
@@ -181,6 +190,10 @@ public final class WebHost implements AutoCloseable {
 
     @Override
     public void close() {
-        server.stop(0);
+        try {
+            server.stop(0);
+        } finally {
+            requestExecutor.shutdownNow();
+        }
     }
 }

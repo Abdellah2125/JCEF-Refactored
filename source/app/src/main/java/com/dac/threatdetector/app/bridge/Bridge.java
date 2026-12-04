@@ -26,10 +26,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -42,6 +42,8 @@ import java.util.logging.Logger;
  * call per chunk.
  */
 public final class Bridge implements AutoCloseable {
+
+    private static final AtomicLong BATCH_SEQUENCE = new AtomicLong();
 
     private static final Logger LOG = Logger.getLogger(Bridge.class.getName());
 
@@ -238,7 +240,7 @@ public final class Bridge implements AutoCloseable {
     }
 
     private void startBatch(String callId, List<CsvRowItem> items, JsonNode options) {
-        String batchId = "batch-" + nowMs();
+        String batchId = nextBatchId();
         CancellationToken token = new CancellationToken();
         registry.insert(batchId, token);
 
@@ -253,15 +255,24 @@ public final class Bridge implements AutoCloseable {
         // any item event is delivered.
         resolve(callId, new BatchStartInfo(batchId, items.size()));
         Sink sink = new Sink(batchId);
-        workers.submit(() -> {
-            try {
-                Engine.runBatch(items, sink, token, limit, duration);
-            } catch (Throwable error) {
-                LOG.log(Level.WARNING, "Batch " + batchId + " failed", error);
-            } finally {
-                registry.remove(batchId);
-            }
-        });
+        try {
+            workers.submit(() -> {
+                try {
+                    Engine.runBatch(items, sink, token, limit, duration);
+                } catch (Throwable error) {
+                    LOG.log(Level.WARNING, "Batch " + batchId + " failed", error);
+                    // A terminal event is required even when the engine exits
+                    // exceptionally; the UI can then settle any remaining rows.
+                    sink.ensureBatchDone();
+                } finally {
+                    registry.remove(batchId);
+                }
+            });
+        } catch (RejectedExecutionException closing) {
+            LOG.log(Level.FINE, "Batch rejected during shutdown: " + batchId, closing);
+            sink.ensureBatchDone();
+            registry.remove(batchId);
+        }
     }
 
     private void cancelBatch(String callId, JsonNode args) {
@@ -509,12 +520,19 @@ public final class Bridge implements AutoCloseable {
         return text == null || text.isEmpty() ? error.getClass().getSimpleName() : text;
     }
 
+    static String nextBatchId() {
+        return "batch-" + System.currentTimeMillis() + "-" + BATCH_SEQUENCE.incrementAndGet();
+    }
+
     private static long nowMs() {
         return System.currentTimeMillis();
     }
 
     @Override
     public void close() {
+        // Signal active batch engines before interrupting bridge workers.
+        // Each engine owns a separate executor for its item-analysis tasks.
+        registry.cancelAll();
         workers.shutdownNow();
     }
 
@@ -536,9 +554,14 @@ public final class Bridge implements AutoCloseable {
     /** EventSink that forwards engine callbacks to the active batch's page. */
     private final class Sink implements EventSink {
         private final String batchId;
+        private final AtomicBoolean batchDone = new AtomicBoolean();
 
         Sink(String batchId) {
             this.batchId = batchId;
+        }
+
+        void ensureBatchDone() {
+            onBatchDone(0, List.of());
         }
 
         @Override
@@ -559,7 +582,9 @@ public final class Bridge implements AutoCloseable {
 
         @Override
         public void onBatchDone(int count, List<IpcAnalysisResult> results) {
-            emit("analysis:batch-done", new BatchDoneEvent(batchId, count, results));
+            if (batchDone.compareAndSet(false, true)) {
+                emit("analysis:batch-done", new BatchDoneEvent(batchId, count, results));
+            }
         }
     }
 }

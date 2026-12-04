@@ -162,10 +162,17 @@
     var invoke = (typeof core.invoke === "function") ? core.invoke : null;
     var listen = (typeof evt.listen === "function") ? evt.listen : null;
     var currentBatchId = null;
+    var pendingBatchStart = null;
+    var lastFinishedBatchId = null;
 
     function republish(name) {
       listen(name, function (e) {
-        if (name === "analysis:batch-done") currentBatchId = null;
+        if (name === "analysis:batch-done") {
+          var doneId = e && e.payload && e.payload.batchId != null
+            ? String(e.payload.batchId) : null;
+          if (doneId) lastFinishedBatchId = doneId;
+          if (!doneId || currentBatchId === doneId) currentBatchId = null;
+        }
         if (TD.events) TD.events.emit(name, e && e.payload);
       });
     }
@@ -180,9 +187,33 @@
       if (!invoke) return Promise.reject(new Error("Tauri IPC is unavailable"));
       return invoke(cmd, args);
     }
-    function rememberBatch(info) {
-      currentBatchId = (info && info.batchId) ? info.batchId : null;
-      return info;
+    function startBatchCall(command, args) {
+      var request = { cancelled: false, settled: false };
+      pendingBatchStart = request;
+      lastFinishedBatchId = null;
+      return call(command, args).then(function (info) {
+        request.settled = true;
+        var batchId = info && info.batchId != null ? String(info.batchId) : null;
+        function finishStart() {
+          if (pendingBatchStart === request) {
+            pendingBatchStart = null;
+            currentBatchId = batchId && batchId !== lastFinishedBatchId ? batchId : null;
+          }
+          return info;
+        }
+        if (request.cancelled && batchId && batchId !== lastFinishedBatchId) {
+          /* Clear may arrive before analyze_csv returns its batchId. Cancel as
+             soon as the backend registers the batch, without reviving its UI. */
+          return call("cancel_batch", { batchId: batchId })
+            .catch(function () { return false; })
+            .then(finishStart);
+        }
+        return finishStart();
+      }, function (error) {
+        request.settled = true;
+        if (pendingBatchStart === request) pendingBatchStart = null;
+        throw error;
+      });
     }
 
     return {
@@ -202,12 +233,16 @@
       },
       pickCsvFile: function () { return call("pick_csv", {}); },
       analyzeCsvFile: function (path, options) {
-        return call("analyze_csv", { path: path, options: options || null }).then(rememberBatch);
+        return startBatchCall("analyze_csv", { path: path, options: options || null });
       },
       analyzeCsvContent: function (name, content, options) {
-        return call("analyze_csv_content", { name: name, content: content, options: options || null }).then(rememberBatch);
+        return startBatchCall("analyze_csv_content", { name: name, content: content, options: options || null });
       },
       cancelBatch: function () {
+        if (pendingBatchStart && !pendingBatchStart.settled) {
+          pendingBatchStart.cancelled = true;
+          return Promise.resolve(true);
+        }
         if (!currentBatchId) return Promise.resolve(false);
         return call("cancel_batch", { batchId: currentBatchId });
       },

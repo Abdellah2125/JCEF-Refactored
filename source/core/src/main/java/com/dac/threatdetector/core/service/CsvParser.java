@@ -84,36 +84,51 @@ public final class CsvParser {
         Dialect dialect = null;
         int rowNum = 0;
 
-        for (String rawLine : text.split("\n", -1)) {
-            rowNum++;
-            String line = rawLine.endsWith("\r")
-                    ? rawLine.substring(0, rawLine.length() - 1)
-                    : rawLine;
-            String trimmed = line.strip();
-            if (trimmed.isEmpty()) {
-                continue;
-            }
-
-            if (dialect == null) {
-                Dialect header = headerDialect(trimmed);
-                if (header != null) {
-                    dialect = header;
+        /*
+         * Parse the complete document, not individual physical lines. A quoted
+         * CSV field may legally contain commas, quotes, and newline characters.
+         * Splitting on '\\n' before parsing breaks those records into fragments.
+         */
+        try (CSVParser parser = CSVParser.parse(text, CSVFormat.DEFAULT)) {
+            for (CSVRecord record : parser) {
+                rowNum++;
+                List<String> fields = new ArrayList<>(record.size());
+                boolean blank = true;
+                for (String value : record) {
+                    fields.add(value);
+                    if (!value.isBlank()) {
+                        blank = false;
+                    }
+                }
+                if (blank) {
                     continue;
                 }
-                dialect = sniffDialect(trimmed);
-            }
 
-            if (items.size() >= MAX_CSV_ROWS) {
-                throw ThreatException.csvFile("CSV file '" + label
-                        + "' has more than the maximum of " + MAX_CSV_ROWS + " data rows");
-            }
+                if (dialect == null) {
+                    Dialect header = headerDialect(fields);
+                    if (header != null) {
+                        dialect = header;
+                        continue;
+                    }
+                    dialect = sniffDialect(fields);
+                }
 
-            CsvRowItem item = dialect == Dialect.TYPED
-                    ? parseTypedRow(trimmed, rowNum)
-                    : parsePlainRow(trimmed, rowNum);
-            if (item != null) {
-                items.add(item);
+                if (items.size() >= MAX_CSV_ROWS) {
+                    throw ThreatException.csvFile("CSV file '" + label
+                            + "' has more than the maximum of " + MAX_CSV_ROWS + " data rows");
+                }
+
+                CsvRowItem item = dialect == Dialect.TYPED
+                        ? parseTypedRow(fields, rowNum)
+                        : parsePlainRow(fields, rowNum);
+                if (item != null) {
+                    items.add(item);
+                }
             }
+        } catch (IOException | IllegalStateException e) {
+            // Preserve already parsed rows and represent the malformed record
+            // as NotVerified instead of silently dropping it or crashing the batch.
+            items.add(malformedRow(Math.max(1, rowNum + 1)));
         }
 
         if (items.isEmpty()) {
@@ -122,11 +137,10 @@ public final class CsvParser {
         return items;
     }
 
-    /** Returns the dialect when {@code line} is a header row, otherwise null. */
-    private static Dialect headerDialect(String line) {
-        String[] fields = line.split(",", -1);
-        String f0 = unquote(field0(fields, 0)).strip().toLowerCase(Locale.ROOT);
-        String f1 = unquote(field0(fields, 1)).strip().toLowerCase(Locale.ROOT);
+    /** Returns the dialect when {@code fields} is a header row, otherwise null. */
+    private static Dialect headerDialect(List<String> fields) {
+        String f0 = unquote(field(fields, 0)).strip().toLowerCase(Locale.ROOT);
+        String f1 = unquote(field(fields, 1)).strip().toLowerCase(Locale.ROOT);
         if ("input".equals(f0)) {
             return Dialect.PLAIN;
         }
@@ -136,14 +150,9 @@ public final class CsvParser {
         return null;
     }
 
-    private static Dialect sniffDialect(String line) {
-        String[] fields = line.split(",", -1);
-        String f1 = field0(fields, 1).strip().toUpperCase(Locale.ROOT);
+    private static Dialect sniffDialect(List<String> fields) {
+        String f1 = field(fields, 1).strip().toUpperCase(Locale.ROOT);
         return "URL".equals(f1) || "MESSAGE".equals(f1) ? Dialect.TYPED : Dialect.PLAIN;
-    }
-
-    private static String field0(String[] fields, int index) {
-        return index < fields.length ? fields[index] : "";
     }
 
     private static String unquote(String field) {
@@ -154,17 +163,10 @@ public final class CsvParser {
 
     private static CsvRowItem malformedRow(int rowNum) {
         return new CsvRowItem("row-" + rowNum, InputType.MESSAGE, "", rowNum,
-                new NotVerifiedReason.InvalidCsvRow(rowNum, "Malformed CSV line"));
+                new NotVerifiedReason.InvalidCsvRow(rowNum, "Malformed CSV record"));
     }
 
-    private static CsvRowItem parseTypedRow(String line, int rowNum) {
-        List<String> fields = readRecord(line);
-        if (fields == null) {
-            return malformedRow(rowNum);
-        }
-        if (fields.isEmpty()) {
-            return null;
-        }
+    private static CsvRowItem parseTypedRow(List<String> fields, int rowNum) {
         String id = field(fields, 0).strip();
         String rawType = field(fields, 1).strip().toUpperCase(Locale.ROOT);
         String content = field(fields, 2).strip();
@@ -182,38 +184,13 @@ public final class CsvParser {
         return new CsvRowItem(rowId, type, content, rowNum, null);
     }
 
-    private static CsvRowItem parsePlainRow(String line, int rowNum) {
-        List<String> fields = readRecord(line);
-        if (fields == null) {
-            return malformedRow(rowNum);
-        }
+    private static CsvRowItem parsePlainRow(List<String> fields, int rowNum) {
         String content = field(fields, 0).strip();
         if (content.isEmpty()) {
             return null;
         }
         return new CsvRowItem("row-" + rowNum, Validator.detectInputType(content),
                 content, rowNum, null);
-    }
-
-    /**
-     * Reads one CSV record with flexible width. Returns null when the row is
-     * malformed, matching the Rust parser's typed NotVerified row.
-     */
-    private static List<String> readRecord(String line) {
-        try (CSVParser parser = CSVParser.parse(line, CSVFormat.DEFAULT)) {
-            List<CSVRecord> records = parser.getRecords();
-            if (records.isEmpty()) {
-                return List.of();
-            }
-            CSVRecord record = records.get(0);
-            List<String> fields = new ArrayList<>(record.size());
-            for (int i = 0; i < record.size(); i++) {
-                fields.add(record.get(i));
-            }
-            return fields;
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
     }
 
     private static String field(List<String> fields, int index) {

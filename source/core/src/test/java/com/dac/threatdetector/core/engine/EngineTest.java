@@ -13,10 +13,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class EngineTest {
@@ -85,6 +87,34 @@ class EngineTest {
     }
 
     @Test
+    void varyingBatchSizesAndConcurrencyPreserveEveryResult() throws Exception {
+        int[][] scenarios = {
+                {1, 1}, {100, 1}, {100, 8},
+                {1000, 1}, {1000, 8}, {1000, 32},
+                {5000, 1}, {5000, 8}, {5000, 32}
+        };
+
+        for (int[] scenario : scenarios) {
+            int size = scenario[0];
+            int concurrency = scenario[1];
+            RecordingSink sink = new RecordingSink();
+
+            List<ItemResult> results = Engine.runBatch(
+                    makeItems(size), sink, new CancellationToken(), concurrency, 0);
+
+            assertEquals(size, results.size(),
+                    "all results must be returned for size=" + size + ", concurrency=" + concurrency);
+            assertEquals(size, sink.results.size(),
+                    "all item-done events must be delivered for size=" + size
+                            + ", concurrency=" + concurrency);
+            assertEquals(List.of(size), sink.batches,
+                    "one terminal event must report the full result count");
+            assertEquals(size, results.stream().map(ItemResult::id).distinct().count(),
+                    "result IDs must remain unique");
+        }
+    }
+
+    @Test
     void preCancelledBatchStartsNothing() throws Exception {
         RecordingSink sink = new RecordingSink();
         CancellationToken token = new CancellationToken();
@@ -121,6 +151,50 @@ class EngineTest {
             }
         } finally {
             executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void interruptedAggregatorStillEmitsTerminalBatchEvent() throws Exception {
+        RecordingSink sink = new RecordingSink();
+        CancellationToken token = new CancellationToken();
+        CountDownLatch analyzerStarted = new CountDownLatch(1);
+        CountDownLatch releaseAnalyzer = new CountDownLatch(1);
+        CountDownLatch analyzerInterrupted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+
+        Thread aggregator = new Thread(() -> {
+            try {
+                Engine.runBatch(makeItems(5), sink, token, 1, 0, request -> {
+                    analyzerStarted.countDown();
+                    try {
+                        releaseAnalyzer.await();
+                    } catch (InterruptedException interrupted) {
+                        analyzerInterrupted.countDown();
+                        throw interrupted;
+                    }
+                    return Engine.analyzeItem(request);
+                });
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+
+        aggregator.start();
+        try {
+            assertTrue(analyzerStarted.await(5, TimeUnit.SECONDS),
+                    "analyzer must start before interrupting the aggregator");
+            aggregator.interrupt();
+            aggregator.join(5000);
+
+            assertTrue(!aggregator.isAlive(), "interrupted aggregator must terminate");
+            assertTrue(failure.get() instanceof com.dac.threatdetector.core.error.ThreatException);
+            assertEquals(List.of(0), sink.batches,
+                    "exceptional termination must still emit one terminal batch event");
+            assertTrue(analyzerInterrupted.await(5, TimeUnit.SECONDS),
+                    "terminating the aggregator must interrupt its owned analyzer workers");
+        } finally {
+            releaseAnalyzer.countDown();
         }
     }
 

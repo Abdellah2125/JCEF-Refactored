@@ -96,7 +96,8 @@
          batchRenderOrder mirrors the rendered sort (file order);
          rowRingIO builds each row's score ring lazily when it scrolls into view. */
       batchRows = [], batchRenderOrder = [], rowRingIO = null, batchPendingById = null,
-      batchExpectedTotal = null;
+      batchExpectedTotal = null, csvLoadGeneration = 0,
+      batchStartPending = false, earlyBatchEvents = [];
 
   var subMsgs = ['Checking URL structure...', 'Analyzing language...', 'Comparing known patterns...'];
   var RISK_LABEL = { low: 'Low risk', medium: 'Medium risk', high: 'High risk', unverified: 'Not verified', error: 'Error', pending: 'Analyzing' };
@@ -891,21 +892,25 @@
   function showCsvError(msg) { csvError.textContent = msg; csvError.hidden = false; }
   function openPicker() {
     if (batchActive || btnAnalyze.disabled) return; /* re-entry guard */
+    var generation = ++csvLoadGeneration;
     if (usingTauri()) {
       /* D7: native Windows dialog opened by the Rust backend (pick_csv). */
       A.pickCsvFile().then(function (path) {
-        if (!path) return; /* dialog cancelled */
+        if (generation !== csvLoadGeneration || !path) return;
         startBatchTauri(String(path).split(/[\\/]/).pop() || 'selected.csv');
         A.analyzeCsvFile(path, csvBatchOptions()).then(function (info) {
-          rememberBatch(info);
-        }, batchStartFailed);
-      }).catch(function (err) { showCsvError(readableErr(err)); });
+          rememberBatch(info, generation);
+        }, function (err) { batchStartFailed(err, generation); });
+      }).catch(function (err) {
+        if (generation === csvLoadGeneration) showCsvError(readableErr(err));
+      });
       return;
     }
     fileInput.click();
   }
   function handleFile(file) {
     if (!file || batchActive || btnAnalyze.disabled) return;
+    var generation = ++csvLoadGeneration;
     csvError.hidden = true;
     csvError.textContent = '';
     var name = String(file.name || '');
@@ -917,20 +922,26 @@
       /* D7/D8: the Rust backend parses the content and enforces the row limit
          (5,000) itself — the frontend only pre-checks the cheap failure modes. */
       var tfr = new FileReader();
-      tfr.onerror = function () { showCsvError('The file could not be read. Try again.'); };
+      tfr.onerror = function () {
+        if (generation === csvLoadGeneration) showCsvError('The file could not be read. Try again.');
+      };
       tfr.onload = function () {
+        if (generation !== csvLoadGeneration) return;
         startBatchTauri(name);
         A.analyzeCsvContent(name, String(tfr.result || ''), csvBatchOptions()).then(function (info) {
-          rememberBatch(info);
-        }, batchStartFailed);
+          rememberBatch(info, generation);
+        }, function (err) { batchStartFailed(err, generation); });
       };
       tfr.readAsText(file, 'utf-8');
       return;
     }
     var max = S.get('maxCsvEntries') || 5000;
     var fr = new FileReader();
-    fr.onerror = function () { showCsvError('The file could not be read. Try again.'); };
+    fr.onerror = function () {
+      if (generation === csvLoadGeneration) showCsvError('The file could not be read. Try again.');
+    };
     fr.onload = function () {
+      if (generation !== csvLoadGeneration) return;
       var text = String(fr.result || '');
       if (!DAC.csv || typeof DAC.csv.parseText !== 'function') { showCsvError('CSV support is unavailable.'); return; }
       var parsed = DAC.csv.parseText(text, { maxEntries: max });
@@ -983,19 +994,80 @@
   }
   /* The start reply carries the batchId (+total); remembering it lets the event
      handlers below reject progress/done events that belong to an older batch. */
-  function rememberBatch(info) {
-    if (!batchActive || !info) return;
+  function rememberBatch(info, generation) {
+    if (!batchActive || generation !== csvLoadGeneration || !info) return;
     if (info.batchId) activeBatchId = String(info.batchId);
+    batchStartPending = false;
     if (typeof info.total === 'number') {
       batchExpectedTotal = info.total;
       updateBatchUI(0, info.total);
       scheduleBatchLive();
     }
+    /* The start reply and early events may be delivered in one bridge chunk.
+       Replay only events whose batchId matches this run; discard old stragglers. */
+    var queued = earlyBatchEvents;
+    earlyBatchEvents = [];
+    for (var i = 0; i < queued.length; i++) {
+      var event = queued[i];
+      if (activeBatchId && event.payload && String(event.payload.batchId) === activeBatchId) {
+        handleTauriBatchEvent(event.name, event.payload);
+      }
+    }
   }
-  function isStaleBatchEvent(p) {
-    return !!(p && p.batchId && activeBatchId && String(p.batchId) !== activeBatchId);
+  function handleTauriBatchEvent(name, p) {
+    if (!batchActive || !p) return;
+    if (p.batchId != null) {
+      if (activeBatchId) {
+        if (String(p.batchId) !== activeBatchId) return;
+      } else if (batchStartPending) {
+        earlyBatchEvents.push({ name: name, payload: p });
+        return;
+      } else {
+        return;
+      }
+    }
+    if (name === 'analysis:progress') {
+      latestProgress = p;
+      if (!batchUiPainted) {
+        batchUiPainted = true;
+        updateBatchUI(p.done, p.total);
+      }
+      return;
+    }
+    if (name === 'analysis:item-start') {
+      var id = p.id || p.itemId || p.inputId || (p.item && p.item.id) || null;
+      var input = (p.input != null) ? p.input : (p.content != null ? p.content : ((p.item && p.item.input) || ''));
+      if (id) upsertPendingRow(id, input);
+      return;
+    }
+    if (name === 'analysis:item-done') {
+      if (!p.result) return;
+      /* A result cancelled by the CURRENT run is delivered on purpose (D5);
+         the same marker arriving with no cancel request is a straggler from an
+         older, already-cleared batch — drop it. */
+      if (p.result.error && p.result.error.kind === 'BatchCancelled' && !cancelRequested) return;
+      var ui = resolveBatchRow(p.result);
+      if (!ui) return;
+      if (!(ui.risk in counts)) ui.risk = 'unverified'; /* contract-violation guard */
+      if (DAC.history) {
+        if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(ui);
+        else if (typeof DAC.history.add === 'function') DAC.history.add(ui);
+      }
+      counts[ui.risk]++;
+      return;
+    }
+    if (name === 'analysis:batch-done') {
+      /* Count = results actually delivered (D5): smaller than the total after a
+         cancel; rows were already streamed via item-done, so this only closes. */
+      var delivered = (typeof p.count === 'number') ? p.count
+        : counts.low + counts.medium + counts.high + counts.unverified + counts.error;
+      finishBatch(delivered);
+    }
   }
-  function batchStartFailed(err) {
+  function batchStartFailed(err, generation) {
+    if (!batchActive || generation !== csvLoadGeneration) return;
+    batchStartPending = false;
+    earlyBatchEvents = [];
     batchActive = false;
     batchEntries = null;
     cancelScheduledBatchLive();
@@ -1143,6 +1215,8 @@
     batchActive = true;
     cancelRequested = false; /* this run has not been asked to cancel */
     activeBatchId = null; /* the new batch id arrives with the start reply */
+    batchStartPending = true;
+    earlyBatchEvents = [];
     aiReset(true);
     counts = { low: 0, medium: 0, high: 0, unverified: 0, error: 0 };
     clearBatchRowsUi();
@@ -1171,6 +1245,8 @@
     announce('Batch scanning started — reading file');
   }
   function startBatch(name, entries) {
+    batchStartPending = false;
+    earlyBatchEvents = [];
     /* capture ONCE per run — settings flips mid-run must not change this run (CONTRACT §2.1) */
     var tdMult = (window.TDSettings && typeof TDSettings.progressMultiplier === "function") ? TDSettings.progressMultiplier() : 1.4;
     if (recentTimer) { window.clearTimeout(recentTimer); recentTimer = null; }
@@ -1250,7 +1326,9 @@
     aiStartForBatch(total);
     if (batchTallyEl) { batchTallyEl.textContent = ''; }
     renderTally(counts);
-    $('batch-meta').textContent = total + ' entries analyzed';
+    $('batch-meta').textContent = cancelRequested
+      ? total + ' entries analyzed before cancellation'
+      : total + ' entries analyzed';
     renderBatchRows();
     setState('batch');
     /* progress bar hit 100%: bring the verdict card into view (same double-rAF
@@ -1260,7 +1338,8 @@
         panel.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
       });
     });
-    announce('Batch complete — ' + counts.high + ' high risk, ' + counts.medium + ' medium risk results found');
+    announce((cancelRequested ? 'Batch cancelled — ' : 'Batch complete — ')
+      + counts.high + ' high risk, ' + counts.medium + ' medium risk results found');
   }
 
   /* ============ BATCH ROWS (T2b): one compact verdict per CSV row ============
@@ -1787,6 +1866,9 @@
     fileInput.value = '';
   }
   function resetAll() {
+    csvLoadGeneration++; /* invalidate file-picker and FileReader callbacks still in flight */
+    batchStartPending = false;
+    earlyBatchEvents = [];
     if (batchActive && usingTauri()) {
       cancelRequested = true; /* this run's own BatchCancelled rows may still be delivered */
       A.cancelBatch().catch(function () {}); /* SPEC 7.2: Clear = cancel (best effort) */
@@ -1860,46 +1942,16 @@
      though the backend may still deliver a few in-flight results (decision D5). */
   if (window.TD && TD.events) {
     TD.events.on('analysis:progress', function (p) {
-      if (!batchActive || !p || isStaleBatchEvent(p)) return;
-      /* Stream throttle: store latest; the 4 Hz timer paints it. The first
-         event paints immediately so a short batch visibly moves. */
-      latestProgress = p;
-      if (!batchUiPainted) {
-        batchUiPainted = true;
-        updateBatchUI(p.done, p.total);
-      }
+      handleTauriBatchEvent('analysis:progress', p);
     });
     TD.events.on('analysis:item-start', function (p) {
-      if (!batchActive || !p) return;
-      if (p.batchId && isStaleBatchEvent(p)) return;
-      var id = p.id || p.itemId || p.inputId || (p.item && p.item.id) || null;
-      var input = (p.input != null) ? p.input : (p.content != null ? p.content : ((p.item && p.item.input) || ''));
-      if (!id) return;
-      upsertPendingRow(id, input);
+      handleTauriBatchEvent('analysis:item-start', p);
     });
     TD.events.on('analysis:item-done', function (p) {
-      if (!batchActive || !p || !p.result) return;
-      if (p.batchId && isStaleBatchEvent(p)) return;
-      /* A result cancelled by the CURRENT run is delivered on purpose (D5);
-         the same marker arriving with no cancel request is a straggler from an
-         older, already-cleared batch — drop it. */
-      if (p.result.error && p.result.error.kind === 'BatchCancelled' && !cancelRequested) return;
-      var ui = resolveBatchRow(p.result);
-      if (!ui) return;
-      if (!(ui.risk in counts)) ui.risk = 'unverified'; /* contract-violation guard */
-      if (DAC.history) {
-        if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(ui);
-        else if (typeof DAC.history.add === 'function') DAC.history.add(ui);
-      }
-      counts[ui.risk]++;
+      handleTauriBatchEvent('analysis:item-done', p);
     });
     TD.events.on('analysis:batch-done', function (p) {
-      if (!batchActive || !p || isStaleBatchEvent(p)) return;
-      /* Count = results actually delivered (D5): smaller than the total after a
-         cancel; rows were already streamed via item-done, so this only closes. */
-      var delivered = (typeof p.count === 'number') ? p.count
-        : counts.low + counts.medium + counts.high + counts.unverified + counts.error;
-      finishBatch(delivered);
+      handleTauriBatchEvent('analysis:batch-done', p);
     });
   }
 

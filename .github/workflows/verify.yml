@@ -1,0 +1,128 @@
+name: Verify Java project
+
+on:
+  push:
+    branches:
+      - fix/sprint-01-02-requirements
+  pull_request:
+    branches:
+      - port-refactor
+      - fix/sprint-01-02-requirements
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Core unit and regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 22
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '22'
+          cache: maven
+      - name: Run core tests
+        run: mvn -B -f source/pom.xml -pl core -am clean test
+
+  full-build:
+    name: Full multi-module verification
+    runs-on: ubuntu-latest
+    needs: core-tests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 22
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '22'
+          cache: maven
+      - name: Run full Maven verification
+        run: mvn -B -f source/pom.xml clean verify
+
+  frontend-adapter-tests:
+    name: Frontend adapter race regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test CSV batch cancellation races
+        run: node source/app/src/test/js/analysis-service.test.js
+
+  jcef-batch-smoke:
+    name: JCEF Chromium batch end-to-end smoke
+    runs-on: windows-latest
+    needs: [full-build, frontend-adapter-tests]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 22
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '22'
+          cache: maven
+      - name: Build JCEF launcher
+        run: mvn -B -f source/pom.xml -DskipTests package
+      - name: Run real JCEF CSV batch verification
+        shell: pwsh
+        run: |
+          java "-Dtd.verify.out=$env:GITHUB_WORKSPACE\jcef-batch-report.json" -jar source/app/target/threat-detector-java-1.0.0-all.jar --verify-batch
+      - name: Run real JCEF 500-row performance benchmark
+        shell: pwsh
+        run: |
+          java "-Dtd.verify.out=$env:GITHUB_WORKSPACE\jcef-perf-report.json" -jar source/app/target/threat-detector-java-1.0.0-all.jar --jcef --perf-jcef
+      - name: Upload JCEF verification and performance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jcef-verification-and-performance-reports
+          path: |
+            jcef-batch-report.json
+            jcef-perf-report.json
+          if-no-files-found: warn
+
+  report-pdf:
+    name: Compile course project report (LaTeX)
+    runs-on: ubuntu-latest
+    needs: [full-build, jcef-batch-smoke]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install LaTeX toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y latexmk texlive-latex-extra poppler-utils
+      - name: Compile report and enforce page limit
+        working-directory: source/docs/jcef/report
+        shell: bash
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error report.tex
+          MAIN_PAGES=$(grep -oE 'REPORT_MAIN_PAGES=[0-9]+' report.log | tail -n 1 | cut -d= -f2)
+          if [ -z "$MAIN_PAGES" ]; then
+            echo "Could not determine main-content page count"
+            exit 1
+          fi
+          echo "Main content pages: $MAIN_PAGES"
+          if [ "$MAIN_PAGES" -lt 12 ] || [ "$MAIN_PAGES" -gt 15 ]; then
+            echo "Main content must be between 12 and 15 pages"
+            exit 1
+          fi
+          pdfinfo report.pdf
+      - name: Upload final course project report
+        uses: actions/upload-artifact@v4
+        with:
+          name: course-project-report-pdf
+          path: source/docs/jcef/report/report.pdf
+          if-no-files-found: error
