@@ -74,12 +74,14 @@ public final class JcefApp {
     /** True only for opt-in JCEF verification modes. */
     private static volatile boolean verifyMode;
     private static final AtomicBoolean verificationFinished = new AtomicBoolean();
+    private static volatile long jcefStartNanos;
 
     private JcefApp() {
     }
 
     /** Entry point used by {@link Launcher} when {@code --jcef} is passed. */
     public static void start(String[] args) {
+        jcefStartNanos = System.nanoTime();
         boolean devtools = java.util.Arrays.asList(args).contains("--devtools");
         String verifyUrl = null;
         for (String arg : args) {
@@ -88,12 +90,15 @@ public final class JcefApp {
             }
         }
         boolean verifyBatch = java.util.Arrays.asList(args).contains("--verify-batch");
+        boolean verifyPerf = java.util.Arrays.asList(args).contains("--perf-jcef");
         final String target = verifyUrl;
-        if (target != null && verifyBatch) {
-            System.err.println("Use either --verify-url or --verify-batch, not both.");
+        int verificationModes = (target != null ? 1 : 0) + (verifyBatch ? 1 : 0)
+                + (verifyPerf ? 1 : 0);
+        if (verificationModes > 1) {
+            System.err.println("Use only one of --verify-url, --verify-batch or --perf-jcef.");
             return;
         }
-        verifyMode = target != null || verifyBatch;
+        verifyMode = verificationModes == 1;
         if (verifyMode) {
             armVerificationWatchdog();
         }
@@ -105,8 +110,12 @@ public final class JcefApp {
                         ? Files.readString(Harness.extractResource("/testdata/project_test_dataset.csv",
                                 "jcef-verify-dataset.csv"), StandardCharsets.UTF_8)
                         : null;
+                String perfCsv = verifyPerf
+                        ? Files.readString(Harness.extractResource("/testdata/stress_500.csv",
+                                "jcef-perf-stress-500.csv"), StandardCharsets.UTF_8)
+                        : null;
                 CefApp app = buildCefApp(devtools);
-                SwingUtilities.invokeLater(() -> showWindow(app, target, verifyCsv));
+                SwingUtilities.invokeLater(() -> showWindow(app, target, verifyCsv, perfCsv));
             } catch (Throwable error) {
                 error.printStackTrace();
                 if (verifyMode) {
@@ -175,7 +184,7 @@ public final class JcefApp {
         return builder.build();
     }
 
-    private static void showWindow(CefApp app, String verifyUrl, String verifyCsv) {
+    private static void showWindow(CefApp app, String verifyUrl, String verifyCsv, String perfCsv) {
         try {
             WebHost host = WebHost.start();
             String url = host.baseUrl() + "index.html?jcef=1";
@@ -256,6 +265,8 @@ public final class JcefApp {
                         runVerification(browser, verifyUrl, mapper);
                     } else if (verifyCsv != null) {
                         runBatchVerification(browser, verifyCsv, mapper);
+                    } else if (perfCsv != null) {
+                        runJcefPerformance(browser, perfCsv, mapper);
                     }
                 }
             });
@@ -414,6 +425,43 @@ public final class JcefApp {
                 + "}catch(e){finish({ok:false,error:String((e&&e.message)||e)});}},300);"
                 + "})()";
         browser.executeJavaScript(script, browser.getURL(), 0);
+    }
+
+
+    /**
+     * Runs the shared 500-row performance harness inside the real Chromium/JCEF
+     * page. The same workload and UI phases as JavaFX are retained, but the
+     * result is returned through CefMessageRouter and tagged as JCEF.
+     */
+    private static void runJcefPerformance(CefBrowser browser, String csvContent,
+            ObjectMapper mapper) {
+        try {
+            String quotedCsv = mapper.writeValueAsString(csvContent);
+            String script = Harness.PERF_JS.formatted("false", quotedCsv);
+            String reportCall = "window.__tdPerfBridge.report(JSON.stringify(out));";
+            if (!script.contains(reportCall)) {
+                throw new IllegalStateException("Shared performance harness report hook changed");
+            }
+            long pageReadyMs = (System.nanoTime() - jcefStartNanos) / 1_000_000L;
+            String reportHook =
+                    "out.runtime='JCEF';"
+                    + "out.pageReadyMs=" + pageReadyMs + ";"
+                    + "out.userAgent=navigator.userAgent;"
+                    + "out.viewport={width:window.innerWidth,height:window.innerHeight};"
+                    + "out.ok=!!(out.pageIsIndex&&!out.navChanged&&out.batch500"
+                    + "&&out.batch500.itemEvents===500&&out.batch500.renderedRows===500"
+                    + "&&out.scroll500&&out.batch500Look"
+                    + "&&out.batch500Look['0']===true&&out.batch500Look['1']===true"
+                    + "&&out.batch500Look['250']===true&&out.batch500Look['499']===true);"
+                    + "out.error=out.ok?'':'JCEF performance assertions failed';"
+                    + "window.cefQuery({request:JSON.stringify({v:JSON.stringify(out)}),"
+                    + "persistent:false,onSuccess:function(){},"
+                    + "onFailure:function(id,msg){console.error('JCEF perf report failed',id,msg);}});";
+            script = script.replace(reportCall, reportHook);
+            browser.executeJavaScript(script, browser.getURL(), 0);
+        } catch (Throwable error) {
+            failVerification("JCEF performance harness could not start: " + error);
+        }
     }
 
     /** Starts a hard timeout so a broken CEF startup/bridge cannot hang CI indefinitely. */
