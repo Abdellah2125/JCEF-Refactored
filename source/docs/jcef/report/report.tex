@@ -513,7 +513,10 @@ settings view for user-facing preferences. The same frontend resources are
 used by the desktop shell; the Java host supplies the bridge and local runtime
 services. The interface is designed to remain usable at different window
 sizes, and the result list uses windowed rendering so a large batch does not
-require every row to remain in the active DOM.
+require every row to remain in the active DOM. The screenshots in this report
+come from the repository's shared-interface evidence set. They document the
+common frontend and are not presented as a separate pixel-by-pixel JCEF visual
+audit.
 
 \begin{figure}[H]
 \centering
@@ -705,6 +708,16 @@ review before distributing the application beyond a controlled course
 environment. The reported JCEF throughput is an end-to-end UI measurement
 from one CI run, not a core-only benchmark. JavaFX and JCEF results were
 captured on different machines/dates and are not a controlled A/B comparison.
+
+\subsection{Lessons Learned}
+The project highlighted that concurrency correctness depends on the whole
+application lifecycle, not only on the worker pool. The UI must subscribe to
+start events, cancellation must cover file selection and parsing as well as
+backend tasks, and late replies must be associated with the batch that created
+them. A single-owner aggregator substantially simplifies shared counters,
+while explicit NotVerified states prevent incomplete work from being mistaken
+for a safe result. Finally, performance measurements are useful only when the
+workload, runtime and measurement boundaries are stated clearly.
 
 % ============================================================
 % 8. CONCLUSION AND FUTURE WORK
