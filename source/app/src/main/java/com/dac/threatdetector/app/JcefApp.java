@@ -9,6 +9,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -100,8 +102,8 @@ public final class JcefApp {
         Thread bootstrap = new Thread(() -> {
             try {
                 String verifyCsv = verifyBatch
-                        ? Harness.extractResource("/testdata/project_test_dataset.csv",
-                                "jcef-verify-dataset.csv").toAbsolutePath().toString()
+                        ? Files.readString(Harness.extractResource("/testdata/project_test_dataset.csv",
+                                "jcef-verify-dataset.csv"), StandardCharsets.UTF_8)
                         : null;
                 CefApp app = buildCefApp(devtools);
                 SwingUtilities.invokeLater(() -> showWindow(app, target, verifyCsv));
@@ -345,11 +347,11 @@ public final class JcefApp {
      * Exercises the actual Chromium page, Java bridge, CSV parser, concurrent
      * engine, event stream, and live batch rows using the bundled 10-row fixture.
      */
-    private static void runBatchVerification(CefBrowser browser, String csvPath,
+    private static void runBatchVerification(CefBrowser browser, String csvContent,
             ObjectMapper mapper) {
-        String quotedPath;
+        String quotedContent;
         try {
-            quotedPath = mapper.writeValueAsString(csvPath);
+            quotedContent = mapper.writeValueAsString(csvContent);
         } catch (Exception error) {
             failVerification("Could not prepare CSV verification: " + error);
             return;
@@ -359,7 +361,9 @@ public final class JcefApp {
                 + "var starts=[],results=[],progress=[],sequence=0,finished=false,startedAt=Date.now(),info=null;"
                 + "function send(o){try{window.cefQuery({request:JSON.stringify({v:JSON.stringify(o)}),"
                 + "persistent:false,onSuccess:function(){},onFailure:function(){}});}catch(e){}}"
+                + "var originalAnalyzeCsvContent=TD.services.analysis.analyzeCsvContent;"
                 + "function finish(o){if(finished)return;finished=true;"
+                + "TD.services.analysis.analyzeCsvContent=originalAnalyzeCsvContent;"
                 + "o.href=String(location.href);o.title=document.title;"
                 + "o.readyState=document.readyState;o.durationMs=Date.now()-startedAt;"
                 + "o.backend=TD.services.analysis.backend;o.started=starts.length;"
@@ -389,9 +393,16 @@ public final class JcefApp {
                 + "uniqueStartIds:uniqueStarts,startBeforeDone:sequenceOk,finalProgress:lastProgress,uiRows:uiRows,domRows:domRows,pendingRows:pending});"
                 + "},500);});"
                 + "setTimeout(function(){finish({ok:false,error:'JCEF batch smoke timed out'});},60000);"
-                + "setTimeout(function(){TD.services.analysis.analyzeCsvFile(" + quotedPath
-                + ",{minItemDurationMs:15,concurrency:4}).then(function(v){info=v;}).catch(function(e){"
-                + "finish({ok:false,error:String((e&&e.message)||e)});});},300);"
+                + "setTimeout(function(){try{"
+                + "var input=document.getElementById('csv-file-input');"
+                + "if(!input||typeof DataTransfer!=='function'||typeof File!=='function')"
+                + "throw new Error('File input, DataTransfer or File API unavailable');"
+                + "TD.services.analysis.analyzeCsvContent=function(name,content,options){"
+                + "return originalAnalyzeCsvContent.call(this,name,content,options).then(function(v){info=v;return v;});};"
+                + "var transfer=new DataTransfer();"
+                + "transfer.items.add(new File([" + quotedContent + "],'project_test_dataset.csv',{type:'text/csv'}));"
+                + "input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "}catch(e){finish({ok:false,error:String((e&&e.message)||e)});}},300);"
                 + "})()";
         browser.executeJavaScript(script, browser.getURL(), 0);
     }
