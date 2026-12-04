@@ -30,8 +30,8 @@ The Windows GitHub Actions workflow compiles the report after the project
 verification jobs, checks that the main content is 12–15 pages (excluding the
 cover, contents/lists and references), and uploads the PDF as the
 `course-project-report-pdf` artifact. The verified PDF is in
-[CI run 47445129268](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47445129268)
-(artifact ID `15900061430`): 14 main-content pages and 20 pages total.
+[CI run 47447115065](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47447115065)
+(artifact ID `15900801276`): 14 main-content pages and 20 pages total.
 
 Screenshots are referenced from `../ai/evidence/`; keep that evidence folder
 when moving the report source to Overleaf or another LaTeX workspace.
