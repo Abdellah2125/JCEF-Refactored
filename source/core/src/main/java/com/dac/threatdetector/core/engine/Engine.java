@@ -109,6 +109,8 @@ public final class Engine {
         CompletionService<ItemResult> completion = new ExecutorCompletionService<>(executor);
         List<Future<ItemResult>> futures = new ArrayList<>();
         int submitted = 0;
+        List<ItemResult> allResults = new ArrayList<>(total);
+        boolean batchDoneEmitted = false;
 
         try {
             for (CsvRowItem item : items) {
@@ -158,7 +160,6 @@ public final class Engine {
                 submitted++;
             }
 
-            List<ItemResult> allResults = new ArrayList<>(total);
             long lastFlush = System.nanoTime();
             int doneCount = 0;
 
@@ -167,6 +168,7 @@ public final class Engine {
                 try {
                     result = completion.take().get();
                 } catch (InterruptedException e) {
+                    cancelToken.cancel();
                     Thread.currentThread().interrupt();
                     throw ThreatException.cancelled();
                 } catch (ExecutionException e) {
@@ -190,6 +192,7 @@ public final class Engine {
             }
 
             long finalTs = System.currentTimeMillis();
+            batchDoneEmitted = true;
             sink.onBatchDone(allResults.size(),
                     allResults.stream().map(r -> r.toIpcShape(finalTs)).toList());
             return allResults;
@@ -197,6 +200,11 @@ public final class Engine {
             executor.shutdown();
             for (Future<ItemResult> future : futures) {
                 future.cancel(false);
+            }
+            if (!batchDoneEmitted) {
+                long finalTs = System.currentTimeMillis();
+                sink.onBatchDone(allResults.size(),
+                        allResults.stream().map(r -> r.toIpcShape(finalTs)).toList());
             }
         }
     }
