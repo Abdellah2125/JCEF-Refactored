@@ -266,6 +266,8 @@ public final class JcefApp {
                     } else if (verifyCsv != null) {
                         runBatchVerification(browser, verifyCsv, mapper);
                     } else if (perfCsv != null) {
+                        frame.toFront();
+                        frame.requestFocus();
                         runJcefPerformance(browser, perfCsv, mapper);
                     }
                 }
@@ -448,6 +450,8 @@ public final class JcefApp {
                     + "out.pageReadyMs=" + pageReadyMs + ";"
                     + "out.userAgent=navigator.userAgent;"
                     + "out.viewport={width:window.innerWidth,height:window.innerHeight};"
+                    + "if(out.batch500&&out.batch500.durationMs>0)"
+                    + "out.batch500.itemsPerSecond=Math.round(50000000/out.batch500.durationMs)/100;"
                     + "out.ok=!!(out.pageIsIndex&&!out.navChanged&&out.batch500"
                     + "&&out.batch500.itemEvents===500&&out.batch500.renderedRows===500"
                     + "&&out.scroll500&&out.batch500Look"
