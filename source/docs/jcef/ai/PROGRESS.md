@@ -2,23 +2,48 @@
 
 Living project memory for the Java/JavaFX port. Newest entries first.
 
-## Status: Sprint 01/02 implementation complete; regression fixes and CI verified
+## Status: Sprint 01/02 implementation complete; regression fixes and JCEF CI verified
 
 - Source of truth: `C:\Users\ASUS Vivo\Desktop\DAC_Tauri` (read-only).
 - Product UI copied from `DAC_Tauri\src` into `app\src\main\resources\web`.
 - Desktop shortcut `Threat Detector (Java).lnk` launches
   `dist\ThreatDetector.jar` and logs `READY page loaded`.
-- Core suite: **56 tests in 13 suites, 0 failures** (full reactor, Java 22.0.2).
+- Core suite: **56 tests in 13 suites, 0 failures**; app suite: **10 tests, 0 failures** (Java 22.0.2).
+- Frontend adapter cancellation regressions: **3/3 passed** under Node 22; full Maven reactor: **BUILD SUCCESS**.
 - Differential parity: **562/562 inputs** match Rust IPC output on 15 fields.
 - Smoke: `ok=true`, `backend=tauri`, 10 rows, 2 Low / 2 Medium / 4 High /
   2 NotVerified.
 - Compatibility: WebKit 617.1; localStorage works; shade-picker `aspect-ratio`
   gap fixed inside the shim. The compat audit now fails the gate if
   localStorage is unavailable.
-- Sprint 02 live per-item progress: `analysis:item-start` now drives neutral
+- Sprint 02 live per-item progress: `analysis:item-start` drives neutral
   "Analyzing" rows that resolve in place; leftover rows settle as NotVerified.
+- Real Windows JCEF E2E: **PASS**; actual file input → FileReader → Java bridge →
+  batch engine → 10 rendered rows; Clear-during-read regression also passes.
 
 ## Phase log
+
+### Phase 6 - CSV startup/cancellation races and real JCEF verification (2026-12-04)
+
+- The JavaScript adapter now remembers a pending batch-start request. If Clear is
+  pressed before the backend returns batchId, it sends cancel_batch as soon as
+  the ID arrives; late old starts and terminal events cannot overwrite a newer
+  batch or resurrect a completed one.
+- The page invalidates pending native-picker and FileReader callbacks on Clear.
+  It buffers early batch events until the active batchId is known, then replays
+  only matching events and discards stale events from earlier runs.
+- Bridge batch IDs now combine the timestamp with an AtomicLong sequence. A new
+  concurrent test generated 10,000 IDs and confirmed uniqueness.
+- Added three Node adapter regressions for pending cancellation, old/new batch
+  overlap, and terminal-before-start-reply ordering.
+- Added JCEF --verify-batch and a Windows CI job. The smoke drives the real HTML
+  file input through DataTransfer/File and FileReader, verifies 10 start/done
+  events, 10/10 final progress, expected risk distribution, 10 rendered rows,
+  and no pending rows. It also selects a second file and immediately clicks
+  Clear, confirming analyzeCsvContent is never called for that stale read.
+- CI run 47440806715 on commit 9c8484109681fba26d2dbd2a2f8aa1aee0e49fec:
+  Core 56/56, app 10/10, Node 3/3, full Maven BUILD SUCCESS, JCEF E2E PASS
+  (uiRows=10, pendingRows=0, clearDuringFileRead=true).
 
 ### Phase 4 - regression hardening and CI verification (2026-12-04)
 
@@ -34,12 +59,8 @@ Living project memory for the Java/JavaFX port. Newest entries first.
 - Added a varying-size correctness regression for 1, 100, 1,000, and 5,000
   inputs under concurrency limits 1, 8, and 32. This is not a performance
   throughput benchmark.
-- Latest source regression commit `83003fe34898b85612db94ee35ab3be90cab7bc7`
-  passed Core tests and full multi-module Maven verification. The follow-up
-  documentation commits `beaaf3d7a107a5210415960e1c29767011de2be4` and
-  `58cdd74689686f8c5512d8cacf953176d4172750` also passed both CI jobs.
-- JCEF end-to-end UI verification has not been automated by this CI workflow;
-  see `TEST_MATRIX.md` for the exact verification boundary.
+- The later JCEF/cancellation hardening and its latest CI evidence are recorded
+  in Phase 6 and TEST_MATRIX.md.
 
 ### Phase 3 - Sprint 01/02 completion (2026-12-04)
 
@@ -139,7 +160,8 @@ java -jar app\target\threat-detector-java-1.0.0-all.jar --theme-debug
 
 ## Evidence
 
-- `docs/ai/TEST_MATRIX.md` - G1-G5 detail and Rust-to-JUnit mapping.
+- `docs/ai/TEST_MATRIX.md` - G1-G6 detail, Rust-to-JUnit mapping, frontend race
+  tests, and JCEF Windows E2E evidence.
 - `docs/ai/evidence/checks.log` - last full gate output.
 - `docs/ai/evidence/smoke-test-report.json` - last smoke report.
 - `docs/ai/evidence/compat-report.json` - last WebView audit.
