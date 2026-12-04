@@ -132,13 +132,19 @@ class EngineTest {
         CancellationToken token = new CancellationToken();
         CountDownLatch analyzerStarted = new CountDownLatch(1);
         CountDownLatch releaseAnalyzer = new CountDownLatch(1);
+        CountDownLatch analyzerInterrupted = new CountDownLatch(1);
         AtomicReference<Throwable> failure = new AtomicReference<>();
 
         Thread aggregator = new Thread(() -> {
             try {
                 Engine.runBatch(makeItems(5), sink, token, 1, 0, request -> {
                     analyzerStarted.countDown();
-                    releaseAnalyzer.await();
+                    try {
+                        releaseAnalyzer.await();
+                    } catch (InterruptedException interrupted) {
+                        analyzerInterrupted.countDown();
+                        throw interrupted;
+                    }
                     return Engine.analyzeItem(request);
                 });
             } catch (Throwable error) {
@@ -157,6 +163,8 @@ class EngineTest {
             assertTrue(failure.get() instanceof com.dac.threatdetector.core.error.ThreatException);
             assertEquals(List.of(0), sink.batches,
                     "exceptional termination must still emit one terminal batch event");
+            assertTrue(analyzerInterrupted.await(5, TimeUnit.SECONDS),
+                    "terminating the aggregator must interrupt its owned analyzer workers");
         } finally {
             releaseAnalyzer.countDown();
         }
