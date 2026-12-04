@@ -197,9 +197,12 @@ public final class Engine {
                     allResults.stream().map(r -> r.toIpcShape(finalTs)).toList());
             return allResults;
         } finally {
-            executor.shutdown();
+            // The engine owns these per-item workers. If the aggregator is
+            // interrupted or a sink callback fails, do not leave analyzers
+            // running after the batch has terminated.
+            executor.shutdownNow();
             for (Future<ItemResult> future : futures) {
-                future.cancel(false);
+                future.cancel(true);
             }
             if (!batchDoneEmitted) {
                 long finalTs = System.currentTimeMillis();
