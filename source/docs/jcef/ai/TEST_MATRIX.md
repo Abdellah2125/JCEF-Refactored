@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Latest automated CI gate: 2026-12-04, commit `27b2bbc9f63d497b5c117e7b33af47542abbd8be`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E: **PASS**; JCEF 500-row performance benchmark: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G7 PASS**.
+Latest automated CI gate: 2026-12-04, commit `a08fa0c0ada0d4346456c5adebabc469f89f05b9`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E: **PASS**; three JCEF 500-row performance samples: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G7 PASS**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -199,36 +199,39 @@ The JSON report is uploaded as the jcef-batch-smoke-report workflow artifact.
 
 ## G7 - Real JCEF / Chromium 500-row performance baseline
 
-CI job: `JCEF Chromium batch end-to-end smoke` on `windows-latest`, commit
-`27b2bbc9f63d497b5c117e7b33af47542abbd8be`, run
-[47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212).
-The same job first passes the 10-row JCEF file-input / FileReader / Clear E2E
-smoke, then launches the actual packaged JCEF app in `--perf-jcef` mode.
+CI jobs on `windows-latest` run the actual packaged JCEF application. Each
+run first passes the 10-row file-input / FileReader / Java bridge / Clear E2E
+smoke, then launches the same Chromium page in `--perf-jcef` mode.
 
-The benchmark reuses the 500-row `stress_500.csv` and shared performance
-harness. It exercises the Chromium page, file-drop path, CSV parser, Java
-bridge, concurrent engine, event delivery, virtual list rendering and scroll.
-Assertions require 500 item-done events, 500 logical rows, all four virtual-list
-look checks (0, 1, 250, 499), and no navigation during the run.
+Three verified performance samples:
 
-Observed result: `VERIFY_RESULT.ok=true`; 500 rows in 4,015 ms (**124.53
-end-to-end rows/second**), 63 progress events, 0 frames over 32 ms during
-streaming, 0 over 32 ms during scroll, 5 active DOM rows at completion and
-14 during scrolling. Page-ready was 1,226 ms with the CEF runtime already warm.
-No JavaScript diagnostic errors were recorded.
+| CI run | Batch + UI completion | Throughput | Streaming frames >32 ms |
+|---|---:|---:|---:|
+| [47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212) | 4,015 ms | 124.53 rows/s | 0 |
+| [47443723751](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751) | 4,020 ms | 124.38 rows/s | 1 |
+| [47443897361](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361) | 4,016 ms | 124.50 rows/s | 1 |
 
-The report is archived as workflow artifact
-`jcef-verification-and-performance-reports` (artifact ID `15897752520`).
-Detailed measurements and limitations are in `docs/ai/PERF_REPORT.md`.
-This is an end-to-end UI throughput figure, not raw engine throughput. The
-JavaFX baseline was measured on another machine/date, so the two are not a
-controlled A/B comparison.
+Mean: **4,017 ms** and **124.47 end-to-end rows/second**. Streaming frame
+averages ranged from 15.63 to 15.94 ms; the maximum observed frame was
+46.9 ms. Scrolling averaged 15.60 ms with no frames over 32 ms.
+
+All three runs recorded 500 item-done events and 500 logical rows, with 5
+active DOM rows at completion and 14 during scroll. Virtual-list look checks
+passed for rows 0, 1, 250 and 499; no navigation or JavaScript diagnostic
+errors were recorded. The page-ready measurements (1,226--1,602 ms) use a warm
+CEF runtime and exclude first-time download/extraction.
+
+Artifact: `jcef-verification-and-performance-reports` (latest artifact ID
+`15898598112`). See `docs/ai/PERF_REPORT.md` for the detailed method and
+limitations. Throughput is end-to-end UI performance, not raw engine speed;
+JavaFX measurements from a different machine/date are not an A/B comparison.
 
 Reproduce locally after packaging:
 
 ```bat
 java -jar app\target\threat-detector-java-1.0.0-all.jar --perf-jcef
 ```
+
 
 ## Performance harness
 
