@@ -643,39 +643,52 @@ does not start analysis.
 
 \subsection{JCEF Performance Measurement}
 The JCEF benchmark uses the 500-row stress fixture and the shared UI
-performance harness inside Chromium. The measured run completed the batch and
-UI update in 4,015 ms, equivalent to 124.53 end-to-end rows per second.
-Streaming frame average was 15.63 ms, with no frames above 32 ms. Scroll frame
-average was 15.60 ms, also with no frames above 32 ms. The page-ready time was
-1,226 ms with the CEF runtime already initialized by the preceding smoke test.
-
-The logical result list contained 500 rows while the active DOM contained five
-rows at completion and fourteen during the measured scroll window. Look and
-ARIA checks passed for rows 0, 1, 250 and 499. The benchmark recorded no page
-navigation and no JavaScript diagnostic errors. The JSON report is archived
-with the CI run. These measurements describe one Windows CI environment and
-must not be interpreted as a guarantee for every end-user machine.
+performance harness inside Chromium. Three independent Windows CI runs
+completed successfully. Table~\ref{tab:perf} summarizes the measured batch
+and UI completion time and the corresponding end-to-end throughput.
 
 \begin{table}[H]
 \centering
-\caption{JCEF performance baseline from the verified Windows CI run}
+\caption{Repeated JCEF 500-row performance measurements}
 \label{tab:perf}
-\begin{tabularx}{\textwidth}{Y r}
+\begin{tabularx}{\textwidth}{p{0.25\textwidth}rrr}
 \toprule
-\textbf{Metric} & \textbf{Measured value}\\
+\textbf{CI run} & \textbf{Duration} & \textbf{Rows/s} & \textbf{Frames over 32 ms}\\
 \midrule
-500-row batch and UI completion & 4,015 ms\\
-End-to-end throughput & 124.53 rows/s\\
-Streaming frame average & 15.63 ms\\
-Streaming frames above 32 ms & 0\\
-Scroll frame average & 15.60 ms\\
-Scroll frames above 32 ms & 0\\
-Logical rows / active DOM rows at completion & 500 / 5\\
-Active DOM rows during scrolling & 14\\
-Warm page-ready time & 1,226 ms\\
+47442237212 & 4,015 ms & 124.53 & 0\\
+47443723751 & 4,020 ms & 124.38 & 1\\
+47443897361 & 4,016 ms & 124.50 & 1\\
+\midrule
+\textbf{Mean} & \textbf{4,017 ms} & \textbf{124.47} & \textbf{0.67}\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+Across the runs, the average frame interval during batch streaming ranged
+from 15.63 to 15.94 ms, with a maximum observed interval of 46.9 ms. Two runs
+recorded one frame above 32 ms; this variation is retained rather than
+reporting only the best sample. Scrolling averaged 15.60 ms per frame in all
+three runs, with no scroll frames above 32 ms. Warm-runtime page-ready times
+ranged from 1,226 to 1,602 ms; these values do not include first-time CEF
+download or extraction.
+
+Every run completed 500 item-done events and 500 logical rows. The active DOM
+contained five rows at batch completion and fourteen rows during the measured
+scroll window. Look and ARIA checks passed for rows 0, 1, 250 and 499. The
+reports recorded no page navigation and no JavaScript diagnostic errors.
+The latest JSON report is archived with CI artifact
+\texttt{jcef-verification-and-performance-reports} (artifact ID
+\texttt{15898598112}).
+
+These values describe end-to-end UI throughput for the selected fixture and
+CI runner; they include parsing, bridge delivery, analysis, UI updates and
+the configured per-item delay. They are not raw analyzer throughput. The
+JavaFX and JCEF measurements were captured on different machines/dates and
+are not a controlled A/B comparison. The three JCEF runs are available at
+\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212},
+\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751}
+and
+\url{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361}.
 
 \subsection{Challenges and Solutions}
 Several defects were identified and corrected during regression hardening:
