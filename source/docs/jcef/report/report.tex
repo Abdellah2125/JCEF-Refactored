@@ -677,15 +677,16 @@ Every run completed 500 item-done events and 500 logical rows. The active DOM
 contained five rows at batch completion and fourteen rows during the measured
 scroll window. Look and ARIA checks passed for rows 0, 1, 250 and 499. The
 reports recorded no page navigation and no JavaScript diagnostic errors.
-The latest JSON report is archived with CI artifact
-\texttt{jcef-verification-and-performance-reports} (artifact ID
-\texttt{15898473616}).
+A representative JSON report from the fourth baseline sample is archived
+with CI artifact \texttt{jcef-verification-and-performance-reports} (artifact
+ID \texttt{15898473616}). The final report-build verification also reruns the
+JCEF functional smoke and performance gate in CI.
 
 These values describe end-to-end UI throughput for the selected fixture and
 CI runner; they include parsing, bridge delivery, analysis, UI updates and the
 configured per-item delay. They are not raw analyzer throughput. The JavaFX
 and JCEF measurements were captured on different machines/dates and are not
-a controlled A/B comparison. The four JCEF runs are available as
+a controlled A/B comparison. The four baseline JCEF runs are available as
 \href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212}{run 47442237212},
 \href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751}{run 47443723751},
 \href{https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361}{run 47443897361}
