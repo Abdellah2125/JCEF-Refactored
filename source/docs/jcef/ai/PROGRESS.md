@@ -23,7 +23,7 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
 - Real JCEF 500-row benchmark: **4/4 baseline samples PASS**; mean 4,008 ms
   and 124.75 end-to-end rows/s; the final report-build CI also reran the gate.
 - Final report: **PDF compiled successfully**, 14 main-content pages and 20 total
-  pages; artifact `course-project-report-pdf` ID `15900061430`.
+  pages; artifact `course-project-report-pdf` ID `15900801276`.
 
 ## Phase log
 
@@ -34,13 +34,13 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
 - The report includes architecture and concurrency diagrams, implementation
   details, shared-UI screenshots, automated verification, four-run JCEF
   performance baseline, limitations and references.
-- Final complete CI run `47445129268`, commit
-  `664f9b8d3d387c4340e850e39173a88af110dc27`: core 56/56, app 10/10, frontend
+- Final complete CI run `47447115065`, commit
+  `646aaf1471451ebc72f71538522884b199c8f177`: core 56/56, app 10/10, frontend
   adapter 3/3, full Maven BUILD SUCCESS, JCEF batch E2E PASS, JCEF benchmark
   PASS, LaTeX report build PASS.
 - PDF length: **14 main-content pages** (within the required 12--15 range),
   **20 total pages** including cover, lists and references.
-- Artifact: `course-project-report-pdf`, ID `15900061430`.
+- Artifact: `course-project-report-pdf`, ID `15900801276`.
 - The cover has two intentional placeholders: group members' full names and
   the official submission date. Fill these before submission.
 
