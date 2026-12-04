@@ -115,8 +115,8 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
 - `Bridge.ItemStartEvent` now carries `batchId`; shutdown-time bridge submits
   reject quietly instead of logging `RejectedExecutionException`.
 - Full gate: 56 tests / 13 suites / 0 failures; `run-checks.bat` exit 0,
-  `CHECKS PASSED`, smoke 10 rows, compat PASS. Final course report remains
-  deferred by user request. Details: `SPRINT01_02_IMPLEMENTATION.md`.
+  `CHECKS PASSED`, smoke 10 rows, compat PASS. The final two-sprint report is now
+  complete; see Phase 8 and `SPRINT01_02_IMPLEMENTATION.md` for the release status.
 
 ### Phase 0 - scaffold and front-end copy
 
