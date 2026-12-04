@@ -52,7 +52,7 @@
 | تصحيح التزامن والأداء | مكتمل | `PERF_REPORT.md` + اختبارات `EngineConcurrencyTest` |
 | مؤشر تقدم لحظي لكل عنصر | **مكتمل الآن** | `analysis:item-start` → صف Analyzing → `item-done` |
 | إلغاء غير حاجز | مكتمل | `CancellationToken` + إلغاء بدء الدفعة قبل وصول `batchId` + إبطال FileReader/Picker عند Clear |
-| تقرير المشروع | مؤجَّل بطلب المستخدم | لم يُنشأ بعد؛ هذا الملف سجل تنفيذ لا تقرير نهائي |
+| تقرير المشروع | **مكتمل ومُجمّع** | `report/report.tex`؛ PDF من 20 صفحة إجمالاً، منها 14 صفحة للمحتوى الرئيسي (ضمن شرط 12–15)، ومرفق في GitHub Actions artifact `course-project-report-pdf` ضمن run `47445129268` |
 
 ---
 
