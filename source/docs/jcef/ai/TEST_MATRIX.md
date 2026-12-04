@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Latest automated CI gate: 2026-12-04, commit `9c8484109681fba26d2dbd2a2f8aa1aee0e49fec`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows end-to-end batch smoke: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G6 PASS**.
+Latest automated CI gate: 2026-12-04, commit `27b2bbc9f63d497b5c117e7b33af47542abbd8be`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E: **PASS**; JCEF 500-row performance benchmark: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G7 PASS**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -197,6 +197,39 @@ pendingRows=0, clearDuringFileRead=true, completed in about 1.3 seconds.
 CI run: 47440806715 on commit 9c8484109681fba26d2dbd2a2f8aa1aee0e49fec.
 The JSON report is uploaded as the jcef-batch-smoke-report workflow artifact.
 
+## G7 - Real JCEF / Chromium 500-row performance baseline
+
+CI job: `JCEF Chromium batch end-to-end smoke` on `windows-latest`, commit
+`27b2bbc9f63d497b5c117e7b33af47542abbd8be`, run
+[47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212).
+The same job first passes the 10-row JCEF file-input / FileReader / Clear E2E
+smoke, then launches the actual packaged JCEF app in `--perf-jcef` mode.
+
+The benchmark reuses the 500-row `stress_500.csv` and shared performance
+harness. It exercises the Chromium page, file-drop path, CSV parser, Java
+bridge, concurrent engine, event delivery, virtual list rendering and scroll.
+Assertions require 500 item-done events, 500 logical rows, all four virtual-list
+look checks (0, 1, 250, 499), and no navigation during the run.
+
+Observed result: `VERIFY_RESULT.ok=true`; 500 rows in 4,015 ms (**124.53
+end-to-end rows/second**), 63 progress events, 0 frames over 32 ms during
+streaming, 0 over 32 ms during scroll, 5 active DOM rows at completion and
+14 during scrolling. Page-ready was 1,226 ms with the CEF runtime already warm.
+No JavaScript diagnostic errors were recorded.
+
+The report is archived as workflow artifact
+`jcef-verification-and-performance-reports` (artifact ID `15897752520`).
+Detailed measurements and limitations are in `docs/ai/PERF_REPORT.md`.
+This is an end-to-end UI throughput figure, not raw engine throughput. The
+JavaFX baseline was measured on another machine/date, so the two are not a
+controlled A/B comparison.
+
+Reproduce locally after packaging:
+
+```bat
+java -jar app\target\threat-detector-java-1.0.0-all.jar --perf-jcef
+```
+
 ## Performance harness
 
 ```bat
@@ -240,5 +273,6 @@ run-checks.bat
 ```
 
 Runs `mvn clean verify`, the JavaFX WebView smoke test, and the compatibility
-audit. The separate Windows CI job runs the real JCEF batch end-to-end test.
+audit. The separate Windows CI job runs the real JCEF batch E2E and 500-row
+performance benchmark.
 Expected local gate last line: `CHECKS PASSED`.
