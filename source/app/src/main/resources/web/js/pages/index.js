@@ -96,7 +96,7 @@
          batchRenderOrder mirrors the rendered sort (file order);
          rowRingIO builds each row's score ring lazily when it scrolls into view. */
       batchRows = [], batchRenderOrder = [], rowRingIO = null, batchPendingById = null,
-      batchExpectedTotal = null;
+      batchExpectedTotal = null, csvLoadGeneration = 0;
 
   var subMsgs = ['Checking URL structure...', 'Analyzing language...', 'Comparing known patterns...'];
   var RISK_LABEL = { low: 'Low risk', medium: 'Medium risk', high: 'High risk', unverified: 'Not verified', error: 'Error', pending: 'Analyzing' };
@@ -891,21 +891,25 @@
   function showCsvError(msg) { csvError.textContent = msg; csvError.hidden = false; }
   function openPicker() {
     if (batchActive || btnAnalyze.disabled) return; /* re-entry guard */
+    var generation = ++csvLoadGeneration;
     if (usingTauri()) {
       /* D7: native Windows dialog opened by the Rust backend (pick_csv). */
       A.pickCsvFile().then(function (path) {
-        if (!path) return; /* dialog cancelled */
+        if (generation !== csvLoadGeneration || !path) return;
         startBatchTauri(String(path).split(/[\\/]/).pop() || 'selected.csv');
         A.analyzeCsvFile(path, csvBatchOptions()).then(function (info) {
-          rememberBatch(info);
-        }, batchStartFailed);
-      }).catch(function (err) { showCsvError(readableErr(err)); });
+          rememberBatch(info, generation);
+        }, function (err) { batchStartFailed(err, generation); });
+      }).catch(function (err) {
+        if (generation === csvLoadGeneration) showCsvError(readableErr(err));
+      });
       return;
     }
     fileInput.click();
   }
   function handleFile(file) {
     if (!file || batchActive || btnAnalyze.disabled) return;
+    var generation = ++csvLoadGeneration;
     csvError.hidden = true;
     csvError.textContent = '';
     var name = String(file.name || '');
@@ -917,20 +921,26 @@
       /* D7/D8: the Rust backend parses the content and enforces the row limit
          (5,000) itself — the frontend only pre-checks the cheap failure modes. */
       var tfr = new FileReader();
-      tfr.onerror = function () { showCsvError('The file could not be read. Try again.'); };
+      tfr.onerror = function () {
+        if (generation === csvLoadGeneration) showCsvError('The file could not be read. Try again.');
+      };
       tfr.onload = function () {
+        if (generation !== csvLoadGeneration) return;
         startBatchTauri(name);
         A.analyzeCsvContent(name, String(tfr.result || ''), csvBatchOptions()).then(function (info) {
-          rememberBatch(info);
-        }, batchStartFailed);
+          rememberBatch(info, generation);
+        }, function (err) { batchStartFailed(err, generation); });
       };
       tfr.readAsText(file, 'utf-8');
       return;
     }
     var max = S.get('maxCsvEntries') || 5000;
     var fr = new FileReader();
-    fr.onerror = function () { showCsvError('The file could not be read. Try again.'); };
+    fr.onerror = function () {
+      if (generation === csvLoadGeneration) showCsvError('The file could not be read. Try again.');
+    };
     fr.onload = function () {
+      if (generation !== csvLoadGeneration) return;
       var text = String(fr.result || '');
       if (!DAC.csv || typeof DAC.csv.parseText !== 'function') { showCsvError('CSV support is unavailable.'); return; }
       var parsed = DAC.csv.parseText(text, { maxEntries: max });
@@ -983,8 +993,8 @@
   }
   /* The start reply carries the batchId (+total); remembering it lets the event
      handlers below reject progress/done events that belong to an older batch. */
-  function rememberBatch(info) {
-    if (!batchActive || !info) return;
+  function rememberBatch(info, generation) {
+    if (!batchActive || generation !== csvLoadGeneration || !info) return;
     if (info.batchId) activeBatchId = String(info.batchId);
     if (typeof info.total === 'number') {
       batchExpectedTotal = info.total;
@@ -998,7 +1008,8 @@
        as well as events whose id belongs to a different batch. */
     return !!(p && p.batchId && (!activeBatchId || String(p.batchId) !== activeBatchId));
   }
-  function batchStartFailed(err) {
+  function batchStartFailed(err, generation) {
+    if (!batchActive || generation !== csvLoadGeneration) return;
     batchActive = false;
     batchEntries = null;
     cancelScheduledBatchLive();
@@ -1793,6 +1804,7 @@
     fileInput.value = '';
   }
   function resetAll() {
+    csvLoadGeneration++; /* invalidate file-picker and FileReader callbacks still in flight */
     if (batchActive && usingTauri()) {
       cancelRequested = true; /* this run's own BatchCancelled rows may still be delivered */
       A.cancelBatch().catch(function () {}); /* SPEC 7.2: Clear = cancel (best effort) */
