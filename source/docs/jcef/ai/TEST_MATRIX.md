@@ -224,7 +224,7 @@ errors were recorded. Page-ready measurements (1,212--1,602 ms) use a warm
 CEF runtime and exclude first-time download/extraction.
 
 Representative baseline artifact: `jcef-verification-and-performance-reports`
-(ID `15898473616`). The final complete CI run `47445129268` reran JCEF E2E and
+(ID `15899328230`). The final complete CI run `47445129268` reran JCEF E2E and
 performance and archived another report (artifact ID `15899328230`). See
 `docs/ai/PERF_REPORT.md` for the detailed method and limitations. Throughput is end-to-end UI performance, not raw engine speed;
 JavaFX measurements from a different machine/date are not an A/B comparison.
