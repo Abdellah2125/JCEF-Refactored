@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,6 +43,8 @@ import java.util.logging.Logger;
  * call per chunk.
  */
 public final class Bridge implements AutoCloseable {
+
+    private static final AtomicLong BATCH_SEQUENCE = new AtomicLong();
 
     private static final Logger LOG = Logger.getLogger(Bridge.class.getName());
 
@@ -238,7 +241,7 @@ public final class Bridge implements AutoCloseable {
     }
 
     private void startBatch(String callId, List<CsvRowItem> items, JsonNode options) {
-        String batchId = "batch-" + nowMs();
+        String batchId = nextBatchId();
         CancellationToken token = new CancellationToken();
         registry.insert(batchId, token);
 
@@ -518,8 +521,8 @@ public final class Bridge implements AutoCloseable {
         return text == null || text.isEmpty() ? error.getClass().getSimpleName() : text;
     }
 
-    private static long nowMs() {
-        return System.currentTimeMillis();
+    static String nextBatchId() {
+        return "batch-" + System.currentTimeMillis() + "-" + BATCH_SEQUENCE.incrementAndGet();
     }
 
     @Override
