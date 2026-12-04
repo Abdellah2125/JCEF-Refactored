@@ -143,6 +143,14 @@
 متوافقة مع أي مستهلك سابق. أما التقاط `RejectedExecutionException` فهو إصلاح
 سباق إغلاق ظهر فعلياً في سجل `run-checks.bat` بعد `COMPAT PASS`.
 
+### 3.5 `app/src/main/resources/web/js/core/events.js` و`java-shim.js`
+
+- تحديث التعليقات فقط: `analysis:item-start` أصبح له مستهلك، ولم يعد حدثاً ميتاً
+  في نظام الاشتراك المبني على الطلب (demand-driven).
+
+**لماذا:** توثيق السلوك الفعلي ومنع لبس مستقبلي حول نظام الاشتراك المبني على
+الطلب (demand-driven).
+
 ### 3.6 بدء الدفعة والإلغاء في الواجهة
 
 **ما تغيّر:**
@@ -163,14 +171,6 @@
 FileReader لم يكن هناك معرّف يمكن إلغاؤه، كما أن الردود المتأخرة قد تتداخل مع
 دفعة أحدث. أصبحت لكل عملية بدء هوية مستقلة، وأصبح إلغاء المستخدم صالحاً قبل
 وصول المعرّف.
-
-### 3.5 `app/src/main/resources/web/js/core/events.js` و`java-shim.js`
-
-- تحديث التعليقات فقط: `analysis:item-start` أصبح له مستهلك، ولم يعد حدثاً ميتاً
-  في نظام الاشتراك المبني على الطلب (demand-driven).
-
-**لماذا:** توثيق السلوك الفعلي ومنع لبس مستقبلي حول نظام الاشتراك المبني على
-الطلب (demand-driven).
 
 ---
 
@@ -210,8 +210,8 @@ run-checks.bat
 - Smoke: `count=10`, `levels={Low=2, Medium=2, High=4, NotVerified=2}`,
   `backend=tauri`, `windowOk=true`, `themeOk=true`.
 - Compatibility: `COMPAT PASS` على WebKit 617.1 / JavaFX 22.
-- JCEF Windows E2E: `VERIFY_RESULT.ok=true`؛ 10 صفوف معروضة، 0 صفوف معلّقة،
-  ونجاح Clear أثناء FileReader. CI run `47440806715`.
+- JCEF Windows E2E (CI job منفصل عن run-checks.bat): `VERIFY_RESULT.ok=true`؛
+  10 صفوف معروضة، 0 صفوف معلّقة، ونجاح Clear أثناء FileReader. CI run `47440806715`.
 - كان السجل يُظهر تحذير `RejectedExecutionException` بعد `COMPAT PASS` بسبب
   استطلاع الثيم أثناء الإغلاق؛ عولج في `Bridge.submit` وأُعيد تشغيل البوابة
   للتأكد من اختفائه.
