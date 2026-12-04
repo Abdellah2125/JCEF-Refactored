@@ -9,6 +9,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -68,8 +69,9 @@ public final class JcefApp {
             + "e.preventDefault();"
             + "},true);})()";
 
-    /** True only for the opt-in {@code --verify-url} release check. */
+    /** True only for opt-in JCEF verification modes. */
     private static volatile boolean verifyMode;
+    private static final AtomicBoolean verificationFinished = new AtomicBoolean();
 
     private JcefApp() {
     }
@@ -83,21 +85,37 @@ public final class JcefApp {
                 verifyUrl = arg.substring("--verify-url=".length());
             }
         }
+        boolean verifyBatch = java.util.Arrays.asList(args).contains("--verify-batch");
         final String target = verifyUrl;
-        verifyMode = target != null;
+        if (target != null && verifyBatch) {
+            System.err.println("Use either --verify-url or --verify-batch, not both.");
+            return;
+        }
+        verifyMode = target != null || verifyBatch;
+        if (verifyMode) {
+            armVerificationWatchdog();
+        }
         // Building the CEF runtime can extract/download ~100 MB on first run.
         // Do it off the EDT so the JVM never looks hung.
         Thread bootstrap = new Thread(() -> {
             try {
+                String verifyCsv = verifyBatch
+                        ? Harness.extractResource("/testdata/project_test_dataset.csv",
+                                "jcef-verify-dataset.csv").toAbsolutePath().toString()
+                        : null;
                 CefApp app = buildCefApp(devtools);
-                SwingUtilities.invokeLater(() -> showWindow(app, target));
+                SwingUtilities.invokeLater(() -> showWindow(app, target, verifyCsv));
             } catch (Throwable error) {
                 error.printStackTrace();
-                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-                        null,
-                        "Chromium (JCEF) failed to start:\n" + error,
-                        "Threat Detector",
-                        JOptionPane.ERROR_MESSAGE));
+                if (verifyMode) {
+                    failVerification("JCEF bootstrap failed: " + error);
+                } else {
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                            null,
+                            "Chromium (JCEF) failed to start:\n" + error,
+                            "Threat Detector",
+                            JOptionPane.ERROR_MESSAGE));
+                }
             }
         }, "jcef-bootstrap");
         bootstrap.setDaemon(false);
@@ -155,7 +173,7 @@ public final class JcefApp {
         return builder.build();
     }
 
-    private static void showWindow(CefApp app, String verifyUrl) {
+    private static void showWindow(CefApp app, String verifyUrl, String verifyCsv) {
         try {
             WebHost host = WebHost.start();
             String url = host.baseUrl() + "index.html?jcef=1";
@@ -234,6 +252,8 @@ public final class JcefApp {
                             0);
                     if (verifyUrl != null) {
                         runVerification(browser, verifyUrl, mapper);
+                    } else if (verifyCsv != null) {
+                        runBatchVerification(browser, verifyCsv, mapper);
                     }
                 }
             });
@@ -264,11 +284,15 @@ public final class JcefApp {
             frame.setVisible(true);
         } catch (Throwable error) {
             error.printStackTrace();
-            JOptionPane.showMessageDialog(
-                    null,
-                    "Chromium (JCEF) window failed:\n" + error,
-                    "Threat Detector",
-                    JOptionPane.ERROR_MESSAGE);
+            if (verifyMode) {
+                failVerification("JCEF window failed: " + error);
+            } else {
+                JOptionPane.showMessageDialog(
+                        null,
+                        "Chromium (JCEF) window failed:\n" + error,
+                        "Threat Detector",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 
@@ -294,7 +318,7 @@ public final class JcefApp {
         try {
             quoted = mapper.writeValueAsString(url);
         } catch (Exception error) {
-            System.err.println("VERIFY_SETUP_FAILED=" + error);
+            failVerification("Could not prepare URL verification: " + error);
             return;
         }
         String script =
@@ -317,8 +341,101 @@ public final class JcefApp {
         browser.executeJavaScript(script, browser.getURL(), 0);
     }
 
+    /**
+     * Exercises the actual Chromium page, Java bridge, CSV parser, concurrent
+     * engine, event stream, and live batch rows using the bundled 10-row fixture.
+     */
+    private static void runBatchVerification(CefBrowser browser, String csvPath,
+            ObjectMapper mapper) {
+        String quotedPath;
+        try {
+            quotedPath = mapper.writeValueAsString(csvPath);
+        } catch (Exception error) {
+            failVerification("Could not prepare CSV verification: " + error);
+            return;
+        }
+        String script =
+                "(function(){"
+                + "var starts=[],results=[],progress=0,finished=false,startedAt=Date.now();"
+                + "function send(o){try{window.cefQuery({request:JSON.stringify({v:JSON.stringify(o)}),"
+                + "persistent:false,onSuccess:function(){},onFailure:function(){}});}catch(e){}}"
+                + "function finish(o){if(finished)return;finished=true;"
+                + "o.href=String(location.href);o.title=document.title;"
+                + "o.readyState=document.readyState;o.durationMs=Date.now()-startedAt;"
+                + "o.backend=TD.services.analysis.backend;o.started=starts.length;"
+                + "o.completed=results.length;o.progressEvents=progress;"
+                + "send(o);}"
+                + "TD.events.on('analysis:item-start',function(p){if(p&&p.id!=null)starts.push(String(p.id));});"
+                + "TD.events.on('analysis:item-done',function(p){if(p&&p.result)results.push(p.result);});"
+                + "TD.events.on('analysis:progress',function(){progress++;});"
+                + "TD.events.on('analysis:batch-done',function(batch){setTimeout(function(){"
+                + "var levels={Low:0,Medium:0,High:0,NotVerified:0,unknown:0};"
+                + "var seen=Object.create(null),unique=true,started=Object.create(null),sequenceOk=true;"
+                + "starts.forEach(function(id){started[id]=true;});"
+                + "results.forEach(function(r){var level=String(r.riskLevel||'unknown');"
+                + "if(Object.prototype.hasOwnProperty.call(levels,level))levels[level]++;else levels.unknown++;"
+                + "var id=String(r.id==null?'':r.id);if(seen[id])unique=false;seen[id]=true;"
+                + "if(!started[id])sequenceOk=false;});"
+                + "var list=document.getElementById('batch-list');"
+                + "var uiRows=list?parseInt(list.getAttribute('data-row-count')||'0',10):0;"
+                + "var domRows=list?list.querySelectorAll('.batch-row').length:0;"
+                + "var pending=list?list.querySelectorAll('.batch-row[data-risk=pending]').length:-1;"
+                + "var ok=TD.services.analysis.backend==='tauri'&&batch&&batch.count===10"
+                + "&&starts.length===10&&results.length===10&&progress>0&&unique&&sequenceOk"
+                + "&&levels.Low===2&&levels.Medium===2&&levels.High===4&&levels.NotVerified===2"
+                + "&&levels.unknown===0&&uiRows===10&&domRows===10&&pending===0;"
+                + "finish({ok:ok,error:ok?'': 'JCEF batch assertions failed',batchId:batch&&batch.batchId,"
+                + "batchCount:batch&&batch.count,levels:levels,uniqueResultIds:unique,"
+                + "everyResultHadStart:sequenceOk,uiRows:uiRows,domRows:domRows,pendingRows:pending});"
+                + "},500);});"
+                + "setTimeout(function(){finish({ok:false,error:'JCEF batch smoke timed out'});},60000);"
+                + "setTimeout(function(){TD.services.analysis.analyzeCsvFile(" + quotedPath
+                + ",{minItemDurationMs:15,concurrency:4}).catch(function(e){"
+                + "finish({ok:false,error:String((e&&e.message)||e)});});},300);"
+                + "})()";
+        browser.executeJavaScript(script, browser.getURL(), 0);
+    }
+
+    /** Starts a hard timeout so a broken CEF startup/bridge cannot hang CI indefinitely. */
+    private static void armVerificationWatchdog() {
+        Thread watchdog = new Thread(() -> {
+            try {
+                Thread.sleep(90_000);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            failVerification("JCEF verification timed out before returning a result");
+        }, "jcef-verification-watchdog");
+        watchdog.setDaemon(false);
+        watchdog.start();
+    }
+
+    private static void failVerification(String message) {
+        try {
+            String payload = new ObjectMapper().writeValueAsString(
+                    java.util.Map.of("ok", false, "error", message));
+            terminateVerification(payload, 1);
+        } catch (Exception error) {
+            terminateVerification("{\"ok\":false,\"error\":\"Verification failed\"}", 1);
+        }
+    }
+
     /** Writes a verification payload and ends the process without CEF teardown stalls. */
     private static void finishVerification(String payload) {
+        boolean ok = false;
+        try {
+            ok = new ObjectMapper().readTree(payload).path("ok").asBoolean(false);
+        } catch (Exception ignored) {
+            // Malformed verification output is a failure.
+        }
+        terminateVerification(payload, ok ? 0 : 1);
+    }
+
+    private static void terminateVerification(String payload, int exitCode) {
+        if (!verificationFinished.compareAndSet(false, true)) {
+            return;
+        }
         System.out.println("VERIFY_RESULT=" + payload);
         System.out.flush();
         String path = System.getProperty("td.verify.out",
@@ -336,7 +453,7 @@ public final class JcefApp {
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }
-            Runtime.getRuntime().halt(0);
+            Runtime.getRuntime().halt(exitCode);
         }, "verify-exit");
         exit.setDaemon(true);
         exit.start();
