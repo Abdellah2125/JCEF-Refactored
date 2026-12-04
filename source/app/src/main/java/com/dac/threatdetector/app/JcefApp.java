@@ -248,7 +248,11 @@ public final class JcefApp {
             frame.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent event) {
+                    // Stop accepting/delivering page work before tearing down
+                    // the browser and its host. This also interrupts active
+                    // bridge workers so batch cancellation can propagate.
                     bridge.setPageReady(false);
+                    bridge.close();
                     bridgeHost.detach();
                     browser.close(true);
                     frame.dispose();
