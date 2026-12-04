@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Latest automated CI gate: 2026-12-04, commit `a08fa0c0ada0d4346456c5adebabc469f89f05b9`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E: **PASS**; three JCEF 500-row performance samples: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G7 PASS**.
+Latest complete CI gate: 2026-12-04, commit `664f9b8d3d387c4340e850e39173a88af110dc27`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E and performance: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**; final report PDF: **PASS (14 main pages)**. Status: **G1-G8 PASS**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -223,9 +223,10 @@ passed for rows 0, 1, 250 and 499; no navigation or JavaScript diagnostic
 errors were recorded. Page-ready measurements (1,212--1,602 ms) use a warm
 CEF runtime and exclude first-time download/extraction.
 
-Latest artifact: `jcef-verification-and-performance-reports` (ID
-`15898473616`). See `docs/ai/PERF_REPORT.md` for the detailed method and
-limitations. Throughput is end-to-end UI performance, not raw engine speed;
+Representative baseline artifact: `jcef-verification-and-performance-reports`
+(ID `15898473616`). The final complete CI run `47445129268` reran JCEF E2E and
+performance and archived another report (artifact ID `15899328230`). See
+`docs/ai/PERF_REPORT.md` for the detailed method and limitations. Throughput is end-to-end UI performance, not raw engine speed;
 JavaFX measurements from a different machine/date are not an A/B comparison.
 
 Reproduce locally after packaging:
@@ -234,6 +235,22 @@ Reproduce locally after packaging:
 java -jar app\target\threat-detector-java-1.0.0-all.jar --perf-jcef
 ```
 
+
+## G8 - Final course project report PDF
+
+Source: `docs/jcef/report/report.tex` (nine required sections; Sprint 01 and
+Sprint 02 only). The Windows/Linux report job compiles the LaTeX source,
+resolves references, and enforces the main-content page limit.
+
+Verified in final complete CI run
+[47445129268](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47445129268):
+**14 main-content pages**, **20 total PDF pages** including cover, contents,
+lists and references. The required 12--15 main-page range passed.
+
+PDF artifact: `course-project-report-pdf` (artifact ID `15900061430`).
+The cover still contains two intentional placeholders for the full names of
+all group members and the official submission date; replace them before
+submitting the report.
 
 ## Performance harness
 
