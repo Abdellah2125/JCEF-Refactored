@@ -318,12 +318,12 @@ mutate shared totals.
   arrow/.style={-{Stealth[length=2mm]},thick,color=navy}
 ]
 \node[processbox] (parse) {Parse CSV\\into row items};
-\node[step,right=of parse] (submit) {Submit virtual-thread\\tasks};
-\node[step,right=of submit] (sem) {Acquire fair\\Semaphore permit};
-\node[step,right=of sem] (analyze) {Validate and\\analyse item};
-\node[step,below=1.0cm of analyze] (complete) {CompletionService\\returns result};
-\node[step,left=of complete] (aggregate) {Single aggregator\\updates counters};
-\node[step,left=of aggregate] (events) {Emit item and\\progress events};
+\node[processbox,right=of parse] (submit) {Submit virtual-thread\\tasks};
+\node[processbox,right=of submit] (sem) {Acquire fair\\Semaphore permit};
+\node[processbox,right=of sem] (analyze) {Validate and\\analyse item};
+\node[processbox,below=1.0cm of analyze] (complete) {CompletionService\\returns result};
+\node[processbox,left=of complete] (aggregate) {Single aggregator\\updates counters};
+\node[processbox,left=of aggregate] (events) {Emit item and\\progress events};
 \draw[arrow] (parse) -- (submit);
 \draw[arrow] (submit) -- (sem);
 \draw[arrow] (sem) -- (analyze);
