@@ -45,10 +45,23 @@ jobs:
       - name: Run full Maven verification
         run: mvn -B -f source/pom.xml clean verify
 
+  frontend-adapter-tests:
+    name: Frontend adapter race regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test CSV batch cancellation races
+        run: node source/app/src/test/js/analysis-service.test.js
+
   jcef-batch-smoke:
     name: JCEF Chromium batch end-to-end smoke
     runs-on: windows-latest
-    needs: full-build
+    needs: [full-build, frontend-adapter-tests]
     timeout-minutes: 15
     steps:
       - name: Checkout
