@@ -2,9 +2,9 @@
 
 | Area | Status | Notes |
 |---|---|---|
-| Core rules/CSV/engine | done | 31 JUnit tests, 562/562 Rust parity inputs. |
+| Core rules/CSV/engine | done | 56 JUnit tests (13 suites), 562/562 Rust parity inputs. |
 | IPC bridge + events | done | Frozen contract; see `IPC_CONTRACT.md`. |
-| Front-end copy | done | Byte-identical except shim + 4 script tags (`FRONTEND_CHANGES.md`). |
+| Front-end copy | done | Upstream copy plus documented UI changes (live batch progress, AI panels); see `FRONTEND_CHANGES.md`. |
 | Desktop shortcut | done | `javaw -jar dist\ThreatDetector.jar`; verified launch. |
 | Window geometry | fixed | Screen-aware sizing + saved-state validation; was fixed 1280x800 on a 1280x689 desktop. |
 | Theme: explicit light/dark | fixed | Applies instantly, survives restart (exit flush grace); smoke-asserted. |

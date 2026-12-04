@@ -97,8 +97,8 @@ Emitted from backend to frontend and bridged to `TD.events`:
 
 | Event Name | Payload | Frequency / Trigger |
 |---|---|---|
-| `analysis:item-start` | `{ "id": "1", "input": "..." }` | When worker task begins processing an item |
-| `analysis:item-done` | `{ "input": "...", "result": IpcAnalysisResult }` | When worker finishes an item |
+| `analysis:item-start` | `{ "batchId": "...", "id": "1", "input": "..." }` | When worker task begins processing an item |
+| `analysis:item-done` | `{ "batchId": "...", "input": "...", "result": IpcAnalysisResult }` | When worker finishes an item |
 | `analysis:progress` | `{ "batchId": "...", "done": 4, "total": 10, "pct": 40 }` | Throttled (~40 ms interval) |
 | `analysis:batch-done` | `{ "batchId": "...", "count": 10, "results": [ ... ] }` | When all workers complete |
 

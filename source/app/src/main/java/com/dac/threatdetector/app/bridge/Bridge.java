@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
@@ -192,13 +193,21 @@ public final class Bridge implements AutoCloseable {
     }
 
     private void submit(String callId, Command command) {
-        workers.submit(() -> {
-            try {
-                command.run();
-            } catch (Throwable error) {
-                reject(callId, error);
-            }
-        });
+        try {
+            workers.submit(() -> {
+                try {
+                    command.run();
+                } catch (Throwable error) {
+                    reject(callId, error);
+                }
+            });
+        } catch (RejectedExecutionException closing) {
+            /* A page callback can still arrive while the app is shutting the
+               worker pool down. There is no one left to answer, so drop it
+               quietly instead of logging a warning and throwing out of the
+               bridge call. */
+            LOG.log(Level.FINE, "Bridge command rejected during shutdown: " + callId);
+        }
     }
 
     private void analyzeItem(String callId, JsonNode args) {
@@ -326,8 +335,8 @@ public final class Bridge implements AutoCloseable {
 
     /**
      * Emits one analysis:* event to the page. Safe from any thread. Events with
-     * no listener are never serialized; item-start in particular has no
-     * consumer in the dashboard.
+     * no listener are never serialized; the dashboard subscribes to item-start
+     * so in-flight rows can be shown as "Analyzing" while a batch runs.
      */
     public void emit(String name, Object payload) {
         if (!pageReady.get() || !subscribed.contains(name)) {
@@ -512,10 +521,10 @@ public final class Bridge implements AutoCloseable {
     public record BatchStartInfo(String batchId, int total) {
     }
 
-    public record ItemStartEvent(String id, String input) {
+    public record ItemStartEvent(String batchId, String id, String input) {
     }
 
-    public record ItemDoneEvent(String input, IpcAnalysisResult result) {
+    public record ItemDoneEvent(String batchId, String input, IpcAnalysisResult result) {
     }
 
     public record ProgressEvent(String batchId, int done, int total, int pct) {
@@ -534,12 +543,12 @@ public final class Bridge implements AutoCloseable {
 
         @Override
         public void onItemStart(String itemId, String content) {
-            emit("analysis:item-start", new ItemStartEvent(itemId, content));
+            emit("analysis:item-start", new ItemStartEvent(batchId, itemId, content));
         }
 
         @Override
         public void onItemDone(IpcAnalysisResult result) {
-            emit("analysis:item-done", new ItemDoneEvent(result.input(), result));
+            emit("analysis:item-done", new ItemDoneEvent(batchId, result.input(), result));
         }
 
         @Override

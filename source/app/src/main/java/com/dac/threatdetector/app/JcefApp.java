@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
@@ -21,8 +22,12 @@ import org.cef.browser.CefFrame;
 import org.cef.browser.CefMessageRouter;
 import org.cef.callback.CefQueryCallback;
 import org.cef.handler.CefDisplayHandlerAdapter;
+import org.cef.handler.CefKeyboardHandler.CefKeyEvent;
+import org.cef.handler.CefKeyboardHandlerAdapter;
 import org.cef.handler.CefLoadHandlerAdapter;
 import org.cef.handler.CefMessageRouterHandlerAdapter;
+import org.cef.misc.BoolRef;
+import org.cef.misc.EventFlags;
 import org.cef.network.CefRequest;
 
 /**
@@ -44,6 +49,24 @@ public final class JcefApp {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36 "
             + "ThreatDetectorJCEF";
+
+    /** Windows virtual-key codes that java.awt.event.KeyEvent does not expose. */
+    private static final int VK_OEM_PLUS = 0xBB;
+    private static final int VK_OEM_MINUS = 0xBD;
+
+    /** Renderer-side guard for wheel/pinch and key events that bypass CefKeyboardHandler. */
+    private static final String ZOOM_GUARD_JS =
+            "(function(){if(window.__tdZoomGuard)return;window.__tdZoomGuard=true;"
+            + "window.addEventListener('wheel',function(e){"
+            + "if(e.ctrlKey)e.preventDefault();"
+            + "},{capture:true,passive:false});"
+            + "window.addEventListener('keydown',function(e){"
+            + "if(!e.ctrlKey||e.altKey)return;"
+            + "var k=e.key,c=e.code;"
+            + "if(k==='+'||k==='-'||k==='='||k==='0'"
+            + "||c==='NumpadAdd'||c==='NumpadSubtract'||c==='Numpad0')"
+            + "e.preventDefault();"
+            + "},true);})()";
 
     /** True only for the opt-in {@code --verify-url} release check. */
     private static volatile boolean verifyMode;
@@ -118,6 +141,7 @@ public final class JcefApp {
                 "--disable-gpu-compositing",
                 "--use-angle=swiftshader",
                 "--disable-features=Vulkan",
+                "--disable-pinch",
                 "--no-sandbox",
                 "--disable-background-networking",
                 "--disable-component-update",
@@ -159,6 +183,24 @@ public final class JcefApp {
                     return false;
                 }
             });
+            client.addKeyboardHandler(new CefKeyboardHandlerAdapter() {
+                @Override
+                public boolean onPreKeyEvent(CefBrowser browser, CefKeyEvent event,
+                        BoolRef isKeyboardShortcut) {
+                    int modifiers = event.modifiers;
+                    if (event.type == CefKeyEvent.EventType.KEYEVENT_KEYUP
+                            || (modifiers & EventFlags.EVENTFLAG_CONTROL_DOWN) == 0
+                            || (modifiers & EventFlags.EVENTFLAG_ALT_DOWN) != 0
+                            || !isZoomKey(event.windows_key_code)) {
+                        return false;
+                    }
+                    browser.setZoomLevel(0.0);
+                    if (isKeyboardShortcut != null) {
+                        isKeyboardShortcut.set(true);
+                    }
+                    return true;
+                }
+            });
             CefMessageRouter router = CefMessageRouter.create(
                     new QueryHandler(bridge, mapper));
             client.addMessageRouter(router);
@@ -167,6 +209,7 @@ public final class JcefApp {
                 public void onLoadStart(CefBrowser browser, CefFrame frame,
                         CefRequest.TransitionType type) {
                     if (frame != null && frame.isMain()) {
+                        browser.setZoomLevel(0.0);
                         bridge.setPageReady(false);
                     }
                 }
@@ -177,6 +220,8 @@ public final class JcefApp {
                         return;
                     }
                     bridgeHost.attach(browser);
+                    browser.setZoomLevel(0.0);
+                    browser.executeJavaScript(ZOOM_GUARD_JS, browser.getURL(), 0);
                     bridge.attachPage();
                     bridge.setPageReady(true);
                     // The shim has been live since <head>; tell Java which
@@ -221,6 +266,18 @@ public final class JcefApp {
                     "Threat Detector",
                     JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private static boolean isZoomKey(int keyCode) {
+        return keyCode == KeyEvent.VK_0
+                || keyCode == KeyEvent.VK_NUMPAD0
+                || keyCode == KeyEvent.VK_ADD
+                || keyCode == KeyEvent.VK_SUBTRACT
+                || keyCode == KeyEvent.VK_EQUALS
+                || keyCode == KeyEvent.VK_MINUS
+                || keyCode == KeyEvent.VK_PLUS
+                || keyCode == VK_OEM_PLUS
+                || keyCode == VK_OEM_MINUS;
     }
 
     /**

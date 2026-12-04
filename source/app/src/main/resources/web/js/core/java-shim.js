@@ -59,9 +59,10 @@
   /* ===== event demand =====
      Java emits only events that something on this page listens to. Demand is
      tracked at the TD.events level (that is what pages use) and pushed to Java
-     by name as it changes, so unused events such as analysis:item-start are
-     never serialized or delivered. The adapter's own listen() calls are not
-     demand: they exist for every analysis event on every page. */
+     by name as it changes, so an event with no listener is never serialized or
+     delivered. The batch page listens to analysis:item-start and item-done for
+     live per-item rows. The adapter's own listen() calls are not demand: they
+     exist for every analysis event on every page. */
   var demandCounts = Object.create(null);
   var directSubs = Object.create(null);
   var subsSent = Object.create(null);

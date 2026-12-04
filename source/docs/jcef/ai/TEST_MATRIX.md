@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Last full gate run: 2026-11-18 (local). Status: **G1-G5 PASS**.
+Last full gate run: 2026-12-04 (local, bundled Java 22.0.2). Status: **G1-G5 PASS**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -63,8 +63,9 @@ Name map:
 
 Java adds beyond the Rust suite: `BatchRegistryTest` (1),
 `EngineConcurrencyTest` (3), `ParityTest` (1), `InputTypeWireTest` (2), and the
-`bad_rows.csv` fixture test (1). Current total: **31 tests in 9 suites, 0
-failures**.
+`bad_rows.csv` fixture test (1). Current total across the full reactor:
+**56 tests in 13 suites, 0 failures** (Java 22.0.2 bundled runtime,
+2026-12-04).
 
 ```bat
 mvn -q clean verify
@@ -108,6 +109,12 @@ Goldens: `core/src/test/resources/golden/rust_golden.jsonl`.
 `EngineTest` also covers: every item delivered with monotonic final progress,
 pre-cancelled batch starts nothing, mid-batch cancel stops early and closes with
 `count == delivered`, and a fresh batch after cancel is independent.
+
+Per-item UI progress is now driven by the same `onItemStart` stream:
+`analysis:item-start` creates a neutral "Analyzing" row, `analysis:item-done`
+resolves the same row, and a leftover pending row is settled as `NotVerified`
+when the batch closes. The page coalesces bursts in one `requestAnimationFrame`.
+See `SPRINT01_02_IMPLEMENTATION.md`.
 
 ```bat
 mvn -q -pl core test -Dtest='EngineTest,EngineConcurrencyTest'

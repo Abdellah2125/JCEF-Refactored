@@ -158,7 +158,7 @@ Result shape (`IpcAnalysisResult`, camelCase):
 ```
 Not-verified result: `riskLevel:"NotVerified"`, `risk:"unverified"`, `state:"NOT_VERIFIED"`, `score:null`, `error:{kind,message}`.
 
-Event payloads: item-start `{id, input}`; item-done `{input, result}`; progress `{batchId, done, total, pct}`; batch-done `{batchId, count, results}`.
+Event payloads: item-start `{batchId, id, input}`; item-done `{batchId, input, result}`; progress `{batchId, done, total, pct}`; batch-done `{batchId, count, results}`. The `batchId` on item events lets the page reject events from an older or cleared batch.
 
 ## 6. The scan process, end to end
 

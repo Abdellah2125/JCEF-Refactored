@@ -1,0 +1,4588 @@
+{
+  "layers": [
+    {
+      "id": "model",
+      "name": "Model",
+      "color": "#6EA8FE"
+    },
+    {
+      "id": "services",
+      "name": "Services",
+      "color": "#34D3A5"
+    },
+    {
+      "id": "engine",
+      "name": "Engine",
+      "color": "#F5B544"
+    },
+    {
+      "id": "bridge",
+      "name": "Bridge",
+      "color": "#B794F6"
+    },
+    {
+      "id": "errors",
+      "name": "Errors",
+      "color": "#FF6B7A"
+    }
+  ],
+  "classes": [
+    {
+      "name": "AiCommands",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Exposes AI operations through simple bridge-friendly commands.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiCommands(AiService service)",
+          "what": "Creates AiCommands.",
+          "calls": []
+        },
+        {
+          "sig": "AiStatus aiGetStatus()",
+          "what": "Returns current AI consent and provider status.",
+          "calls": []
+        },
+        {
+          "sig": "AiStatus aiSaveSettings(SettingsPatch patch)",
+          "what": "Saves AI settings and returns updated status.",
+          "calls": []
+        },
+        {
+          "sig": "void aiClearKey(String provider)",
+          "what": "Clears one provider key.",
+          "calls": []
+        },
+        {
+          "sig": "TestResult aiTestConnection(String provider)",
+          "what": "Tests a saved provider key and selects a model.",
+          "calls": []
+        },
+        {
+          "sig": "ModelList aiListModels(String provider)",
+          "what": "Lists chat-capable provider models.",
+          "calls": []
+        },
+        {
+          "sig": "Overview aiOverview(OverviewRequest request)",
+          "what": "Returns a plain-language overview for an item or batch.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiService",
+        "AiTypes.AiStatus",
+        "AiTypes.ModelList",
+        "AiTypes.Overview",
+        "AiTypes.OverviewRequest",
+        "AiTypes.SettingsPatch",
+        "AiTypes.TestResult"
+      ]
+    },
+    {
+      "name": "AiConfig",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Loads and saves provider settings in the app configuration directory.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiConfig()",
+          "what": "Creates AiConfig.",
+          "calls": []
+        },
+        {
+          "sig": "record ProviderConfig(String apiKey, String model, String baseUrl)",
+          "what": "Provider config.",
+          "calls": []
+        },
+        {
+          "sig": "record ProvidersConfig(ProviderConfig groq, ProviderConfig gemini, ProviderConfig custom)",
+          "what": "Providers config.",
+          "calls": []
+        },
+        {
+          "sig": "record Config(boolean consent, ProvidersConfig providers)",
+          "what": "Config.",
+          "calls": []
+        },
+        {
+          "sig": "toPrettyBytes()",
+          "what": "Serializes normalized settings as pretty JSON bytes.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes"
+      ]
+    },
+    {
+      "name": "AiConfig.Config",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Stores AI consent and all provider settings.",
+      "fields": [
+        {
+          "name": "consent",
+          "type": "boolean",
+          "what": "Stores the consent value."
+        },
+        {
+          "name": "providers",
+          "type": "ProvidersConfig",
+          "what": "Stores the providers value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "Config()",
+          "what": "Config.",
+          "calls": []
+        },
+        {
+          "sig": "Config defaults()",
+          "what": "Defaults.",
+          "calls": []
+        },
+        {
+          "sig": "Config load(Path path)",
+          "what": "Load.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig readProvider(JsonNode node)",
+          "what": "Read provider.",
+          "calls": []
+        },
+        {
+          "sig": "String nullableString(JsonNode node)",
+          "what": "Nullable string.",
+          "calls": []
+        },
+        {
+          "sig": "void save(Path path)",
+          "what": "Save.",
+          "calls": []
+        },
+        {
+          "sig": "Config normalized()",
+          "what": "Normalized.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig.ProviderConfig",
+        "AiConfig.ProvidersConfig",
+        "AiTypes"
+      ]
+    },
+    {
+      "name": "AiConfig.ProviderConfig",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Stores one provider key, model, and base URL.",
+      "fields": [
+        {
+          "name": "apiKey",
+          "type": "String",
+          "what": "Stores the api key value."
+        },
+        {
+          "name": "model",
+          "type": "String",
+          "what": "Stores the model value."
+        },
+        {
+          "name": "baseUrl",
+          "type": "String",
+          "what": "Stores the base URL value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "ProviderConfig()",
+          "what": "Provider config.",
+          "calls": []
+        },
+        {
+          "sig": "boolean hasKey()",
+          "what": "Checks has key.",
+          "calls": []
+        },
+        {
+          "sig": "String keyHint()",
+          "what": "Key hint.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig withApiKey(String value)",
+          "what": "With api key.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig withModel(String value)",
+          "what": "With model.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig withBaseUrl(String value)",
+          "what": "With base URL.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiConfig.ProvidersConfig",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Groups settings for Groq, Gemini, and custom providers.",
+      "fields": [
+        {
+          "name": "groq",
+          "type": "ProviderConfig",
+          "what": "Stores the groq value."
+        },
+        {
+          "name": "gemini",
+          "type": "ProviderConfig",
+          "what": "Stores the gemini value."
+        },
+        {
+          "name": "custom",
+          "type": "ProviderConfig",
+          "what": "Stores the custom value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "ProvidersConfig()",
+          "what": "Providers config.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig get(String id)",
+          "what": "Returns get.",
+          "calls": []
+        },
+        {
+          "sig": "ProvidersConfig with(String id, ProviderConfig cfg)",
+          "what": "With.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig groqOrDefault()",
+          "what": "Groq or default.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig geminiOrDefault()",
+          "what": "Gemini or default.",
+          "calls": []
+        },
+        {
+          "sig": "ProviderConfig customOrDefault()",
+          "what": "Custom or default.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig.ProviderConfig",
+        "AiTypes"
+      ]
+    },
+    {
+      "name": "AiParser",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Parses and sanitizes AI replies, then checks verdict consistency.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiParser()",
+          "what": "Creates AiParser.",
+          "calls": []
+        },
+        {
+          "sig": "record ParsedOverview(String headline, String summary, List<Finding> findings, String explanation, List<String> tips)",
+          "what": "Parsed overview.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException bad(String message)",
+          "what": "Bad.",
+          "calls": []
+        },
+        {
+          "sig": "String stripCodeFences(String raw)",
+          "what": "Strip code fences.",
+          "calls": []
+        },
+        {
+          "sig": "String stripHtml(String text)",
+          "what": "Strip html.",
+          "calls": []
+        },
+        {
+          "sig": "String clean(String text, int max)",
+          "what": "Clean.",
+          "calls": []
+        },
+        {
+          "sig": "String collapseWhitespace(String text)",
+          "what": "Collapse whitespace.",
+          "calls": []
+        },
+        {
+          "sig": "String truncateChars(String text, int max)",
+          "what": "Truncate chars.",
+          "calls": []
+        },
+        {
+          "sig": "String textOf(JsonNode value, String key)",
+          "what": "Text of.",
+          "calls": []
+        },
+        {
+          "sig": "ParsedOverview parseOverview(String raw)",
+          "what": "Extracts bounded JSON fields and rejects incomplete or unusable replies.",
+          "calls": []
+        },
+        {
+          "sig": "boolean claimsRiskFree(String text)",
+          "what": "Claims risk free.",
+          "calls": []
+        },
+        {
+          "sig": "void enforceConsistency(ParsedOverview overview, String riskLevel, String status)",
+          "what": "Rejects safe language unless the scanner verdict is Low and Verified.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig",
+        "AiTypes.AiErrorException",
+        "AiTypes.Finding"
+      ]
+    },
+    {
+      "name": "AiParser.ParsedOverview",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "record",
+      "role": "Holds sanitized AI output before conversion to the public result.",
+      "fields": [
+        {
+          "name": "headline",
+          "type": "String",
+          "what": "Stores the headline value."
+        },
+        {
+          "name": "summary",
+          "type": "String",
+          "what": "Stores the summary value."
+        },
+        {
+          "name": "findings",
+          "type": "List<Finding>",
+          "what": "Stores the findings value."
+        },
+        {
+          "name": "explanation",
+          "type": "String",
+          "what": "Stores the explanation value."
+        },
+        {
+          "name": "tips",
+          "type": "List<String>",
+          "what": "Stores the tips value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes.Finding"
+      ]
+    },
+    {
+      "name": "AiPrompt",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Builds bounded prompts while isolating untrusted scanned content.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiPrompt()",
+          "what": "Creates AiPrompt.",
+          "calls": []
+        },
+        {
+          "sig": "String buildUserPrompt(String scope, JsonNode payload)",
+          "what": "Builds an item or batch prompt from sanitized, bounded content.",
+          "calls": []
+        },
+        {
+          "sig": "String buildItemPrompt(JsonNode payload)",
+          "what": "Build item prompt.",
+          "calls": []
+        },
+        {
+          "sig": "String buildBatchPrompt(JsonNode payload)",
+          "what": "Build batch prompt.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig"
+      ]
+    },
+    {
+      "name": "AiProviders",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Implements Groq, Gemini, and OpenAI-compatible HTTP provider APIs.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiProviders()",
+          "what": "Creates AiProviders.",
+          "calls": []
+        },
+        {
+          "sig": "String defaultModel(String id)",
+          "what": "Default model.",
+          "calls": []
+        },
+        {
+          "sig": "List<String> preferredModels(String id)",
+          "what": "Preferred models.",
+          "calls": []
+        },
+        {
+          "sig": "boolean chatCapable(String id, String model)",
+          "what": "Chat capable.",
+          "calls": []
+        },
+        {
+          "sig": "String baseUrl(String id, ProviderConfig cfg)",
+          "what": "Base URL.",
+          "calls": []
+        },
+        {
+          "sig": "AttemptError mapTransport(TransportException err)",
+          "what": "Map transport.",
+          "calls": []
+        },
+        {
+          "sig": "Optional<String> pickModel(String id, List<String> models)",
+          "what": "Chooses preferred chat models before compatible fallbacks.",
+          "calls": []
+        },
+        {
+          "sig": "List<String> parseOpenAiModels(JsonNode body)",
+          "what": "Parse open AI models.",
+          "calls": []
+        },
+        {
+          "sig": "List<String> parseGeminiModels(JsonNode body)",
+          "what": "Parse gemini models.",
+          "calls": []
+        },
+        {
+          "sig": "Optional<String> parseOpenAiText(JsonNode body)",
+          "what": "Parse open AI text.",
+          "calls": []
+        },
+        {
+          "sig": "Optional<String> parseGeminiText(JsonNode body)",
+          "what": "Parse gemini text.",
+          "calls": []
+        },
+        {
+          "sig": "record RequestTarget(String url, List<Map.Entry<String, String>> headers)",
+          "what": "Request target.",
+          "calls": []
+        },
+        {
+          "sig": "RequestTarget requestUrls(String id, ProviderConfig cfg, String model)",
+          "what": "Request urls.",
+          "calls": []
+        },
+        {
+          "sig": "String chat(HttpTransport transport, String id, ProviderConfig cfg, String model, String userPrompt, Duration timeout)",
+          "what": "Sends one chat request and extracts provider-specific response text.",
+          "calls": [
+            "AiTransport.HttpTransport.request",
+            "AiProviders.parseGeminiText",
+            "AiProviders.parseOpenAiText"
+          ]
+        },
+        {
+          "sig": "List<String> listModels(HttpTransport transport, String id, ProviderConfig cfg, Duration timeout)",
+          "what": "Fetches and parses models from the selected provider.",
+          "calls": [
+            "AiTransport.HttpTransport.request",
+            "AiProviders.parseGeminiModels",
+            "AiProviders.parseOpenAiModels"
+          ]
+        },
+        {
+          "sig": "chatBody(…)",
+          "what": "Builds Gemini or OpenAI-compatible JSON request bodies.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig",
+        "AiConfig.ProviderConfig",
+        "AiPrompt",
+        "AiTransport",
+        "AiTransport.HttpResponse",
+        "AiTransport.HttpTransport",
+        "AiTransport.Method",
+        "AiTransport.TransportErrorKind",
+        "AiTransport.TransportException",
+        "AiTypes",
+        "VerdictCache.Entry"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "interface",
+      "role": "Contract used by AiProviders.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "AiProviders.AttemptException",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "class",
+      "role": "Helper used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AttemptException(AttemptError error)",
+          "what": "Attempt exception.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError",
+        "AiProviders.AttemptError.BadResponse"
+      ]
+    },
+    {
+      "name": "AiProviders.RequestTarget",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiProviders.AttemptError.BadResponse",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.Network"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError.ModelNotFound",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.BadResponse"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError.Network",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.Timeout"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError.Overloaded",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiProviders.AttemptError.RateLimited",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.Unauthorized"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError.Server",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.Overloaded"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError.Timeout",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.Server"
+      ]
+    },
+    {
+      "name": "AiProviders.AttemptError.Unauthorized",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiProviders.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiProviders.AttemptError.ModelNotFound"
+      ]
+    },
+    {
+      "name": "AiService",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Coordinates AI settings, caching, retries, failover, limits, and cooldowns.",
+      "fields": [
+        {
+          "name": "transport",
+          "type": "HttpTransport",
+          "what": "Sends provider requests through an injectable network boundary."
+        },
+        {
+          "name": "stateLock",
+          "type": "ReentrantLock",
+          "what": "Protects settings, counters, cooldowns, models, and cache."
+        },
+        {
+          "name": "callLock",
+          "type": "ReentrantLock",
+          "what": "Serializes provider calls and request spacing."
+        },
+        {
+          "name": "limits",
+          "type": "Limits",
+          "what": "Defines budgets, caps, spacing, and cooldown bounds."
+        },
+        {
+          "name": "inner",
+          "type": "Inner",
+          "what": "Holds mutable provider state and the overview cache."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "record Limits(Duration attemptTimeout, Duration totalBudget, Duration spacing, int dailyCap, int maxProviders, long cooldownBaseSecs, long cooldownMaxSecs)",
+          "what": "Limits.",
+          "calls": []
+        },
+        {
+          "sig": "record SkipReason(SkipReasonKind kind, Long seconds)",
+          "what": "Skip reason.",
+          "calls": []
+        },
+        {
+          "sig": "AiService(HttpTransport transport, Path configPath)",
+          "what": "Creates AiService.",
+          "calls": []
+        },
+        {
+          "sig": "AiStatus getStatus()",
+          "what": "Returns consent, availability, model, key hint, and provider state.",
+          "calls": []
+        },
+        {
+          "sig": "AiStatus saveSettings(SettingsPatch patch)",
+          "what": "Updates consent or provider settings and persists the configuration.",
+          "calls": []
+        },
+        {
+          "sig": "void clearKey(String provider)",
+          "what": "Removes a provider key and resets its runtime state.",
+          "calls": []
+        },
+        {
+          "sig": "TestResult testConnection(String provider)",
+          "what": "Lists provider models and records whether the key works.",
+          "calls": [
+            "AiProviders.listModels",
+            "AiProviders.chatCapable",
+            "AiProviders.pickModel"
+          ]
+        },
+        {
+          "sig": "ModelList listModelsFor(String provider)",
+          "what": "Returns chat-capable models or a typed provider error.",
+          "calls": [
+            "AiProviders.listModels",
+            "AiProviders.chatCapable"
+          ]
+        },
+        {
+          "sig": "Overview overview(OverviewRequest request)",
+          "what": "Selects providers, calls models, validates replies, and caches successful overviews.",
+          "calls": [
+            "AiPrompt.buildUserPrompt",
+            "AiProviders.chat",
+            "AiParser.parseOverview",
+            "AiParser.enforceConsistency",
+            "AiService.recordFailure"
+          ]
+        },
+        {
+          "sig": "record Candidate(String id, ProviderConfig cfg)",
+          "what": "Candidate.",
+          "calls": []
+        },
+        {
+          "sig": "AttemptOutcome(String text, AttemptError error)",
+          "what": "Attempt outcome.",
+          "calls": []
+        },
+        {
+          "sig": "boolean providerAvailable(String id)",
+          "what": "Provider available.",
+          "calls": []
+        },
+        {
+          "sig": "String modelFor(String id, ProviderConfig cfg)",
+          "what": "Model for.",
+          "calls": []
+        },
+        {
+          "sig": "String discoverModel(String id, ProviderConfig cfg)",
+          "what": "Finds a usable model or falls back to the provider default.",
+          "calls": []
+        },
+        {
+          "sig": "void recordFailure(String id, AttemptError err)",
+          "what": "Marks invalid keys and applies rate-limit or overload cooldowns.",
+          "calls": []
+        },
+        {
+          "sig": "void saveConfig(Config config)",
+          "what": "Save config.",
+          "calls": []
+        },
+        {
+          "sig": "void sleepQuietly(Duration duration)",
+          "what": "Sleep quietly.",
+          "calls": []
+        },
+        {
+          "sig": "Duration randomDelay()",
+          "what": "Random delay.",
+          "calls": []
+        },
+        {
+          "sig": "String textOf(JsonNode value, String key, String fallback)",
+          "what": "Text of.",
+          "calls": []
+        },
+        {
+          "sig": "boolean retryable(AttemptError err)",
+          "what": "Retryable.",
+          "calls": []
+        },
+        {
+          "sig": "String fallbackModel(String id)",
+          "what": "Fallback model.",
+          "calls": []
+        },
+        {
+          "sig": "long bumpCooldown(Inner inner, String id, Limits limits, Instant now)",
+          "what": "Bump cooldown.",
+          "calls": []
+        },
+        {
+          "sig": "long saturatingMul2(long v)",
+          "what": "Saturating mul2.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException classifySkips(List<SkipReason> states)",
+          "what": "Classify skips.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException classifyFailures(List<AttemptError> failures, Inner inner)",
+          "what": "Classify failures.",
+          "calls": []
+        },
+        {
+          "sig": "AiStatus buildStatus(Inner inner, int dailyCap)",
+          "what": "Build status.",
+          "calls": []
+        },
+        {
+          "sig": "void cachePut(Inner inner, long key, Overview overview)",
+          "what": "Adds an overview and evicts old entries above one hundred.",
+          "calls": []
+        },
+        {
+          "sig": "Overview cacheGet(Inner inner, long key)",
+          "what": "Cache get.",
+          "calls": []
+        },
+        {
+          "sig": "payloadHash(…)",
+          "what": "Hashes scope and payload for in-memory overview caching.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig",
+        "AiConfig.Config",
+        "AiConfig.ProviderConfig",
+        "AiConfig.ProvidersConfig",
+        "AiParser",
+        "AiParser.ParsedOverview",
+        "AiPrompt",
+        "AiProviders",
+        "AiProviders.AttemptError",
+        "AiProviders.AttemptError.BadResponse",
+        "AiProviders.AttemptError.ModelNotFound",
+        "AiProviders.AttemptError.Network",
+        "AiProviders.AttemptError.Overloaded",
+        "AiProviders.AttemptError.RateLimited",
+        "AiProviders.AttemptError.Server",
+        "AiProviders.AttemptError.Timeout",
+        "AiProviders.AttemptError.Unauthorized",
+        "AiProviders.AttemptException",
+        "AiTransport.HttpTransport",
+        "AiTypes",
+        "AiTypes.AiErrorException",
+        "AiTypes.AiStatus",
+        "AiTypes.ModelList",
+        "AiTypes.Overview",
+        "AiTypes.OverviewRequest",
+        "AiTypes.ProviderStatus",
+        "AiTypes.SettingsPatch",
+        "AiTypes.TestResult"
+      ]
+    },
+    {
+      "name": "AiService.AttemptOutcome",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Helper used by AiService.",
+      "fields": [],
+      "methods": [],
+      "uses": [
+        "AiTypes.AiErrorException"
+      ]
+    },
+    {
+      "name": "AiService.CacheEntry",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Helper used by AiService.",
+      "fields": [],
+      "methods": [],
+      "uses": [
+        "AiTypes.Overview"
+      ]
+    },
+    {
+      "name": "AiService.Candidate",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "record",
+      "role": "Immutable data used by AiService.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiService.Clock",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "interface",
+      "role": "Supplies time and jitter for testable AI scheduling.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "now()",
+          "what": "Returns the current instant.",
+          "calls": []
+        },
+        {
+          "sig": "nowEpochMillis()",
+          "what": "Returns current epoch milliseconds.",
+          "calls": []
+        },
+        {
+          "sig": "epochDay()",
+          "what": "Returns the current local day counter.",
+          "calls": []
+        },
+        {
+          "sig": "jitterNanos()",
+          "what": "Returns randomness for retry delays.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiService.Inner",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Helper used by AiService.",
+      "fields": [],
+      "methods": [],
+      "uses": [
+        "AiConfig.Config",
+        "AiService.CacheEntry"
+      ]
+    },
+    {
+      "name": "AiService.Limits",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "record",
+      "role": "Defines timeouts, spacing, daily caps, retries, and cooldown bounds.",
+      "fields": [
+        {
+          "name": "attemptTimeout",
+          "type": "Duration",
+          "what": "Stores the attempt timeout value."
+        },
+        {
+          "name": "totalBudget",
+          "type": "Duration",
+          "what": "Stores the total budget value."
+        },
+        {
+          "name": "spacing",
+          "type": "Duration",
+          "what": "Stores the spacing value."
+        },
+        {
+          "name": "dailyCap",
+          "type": "int",
+          "what": "Stores the daily cap value."
+        },
+        {
+          "name": "maxProviders",
+          "type": "int",
+          "what": "Stores the max providers value."
+        },
+        {
+          "name": "cooldownBaseSecs",
+          "type": "long",
+          "what": "Stores the cooldown base secs value."
+        },
+        {
+          "name": "cooldownMaxSecs",
+          "type": "long",
+          "what": "Stores the cooldown max secs value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "Limits defaults()",
+          "what": "Defaults.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiService.SkipReason",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "record",
+      "role": "Immutable data used by AiService.",
+      "fields": [
+        {
+          "name": "kind",
+          "type": "SkipReasonKind",
+          "what": "Stores the kind value."
+        },
+        {
+          "name": "seconds",
+          "type": "Long",
+          "what": "Stores the seconds value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiService.SkipReasonKind"
+      ]
+    },
+    {
+      "name": "AiService.SkipReasonKind",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "enum",
+      "role": "Choices used by AiService.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "AiService.SystemClock",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Helper used by AiService.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "Instant now()",
+          "what": "Now.",
+          "calls": []
+        },
+        {
+          "sig": "long nowEpochMillis()",
+          "what": "Now epoch millis.",
+          "calls": []
+        },
+        {
+          "sig": "long epochDay()",
+          "what": "Epoch day.",
+          "calls": []
+        },
+        {
+          "sig": "int jitterNanos()",
+          "what": "Jitter nanos.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiService.Clock"
+      ]
+    },
+    {
+      "name": "AiTransport",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Abstracts HTTP calls and provides the JDK network implementation.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiTransport()",
+          "what": "Creates AiTransport.",
+          "calls": []
+        },
+        {
+          "sig": "record HttpResponse(int status, Long retryAfter, JsonNode body)",
+          "what": "HTTP response.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig",
+        "VerdictCache.Entry"
+      ]
+    },
+    {
+      "name": "AiTransport.HttpResponse",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "record",
+      "role": "Immutable data used by AiTransport.",
+      "fields": [
+        {
+          "name": "status",
+          "type": "int",
+          "what": "Stores the status value."
+        },
+        {
+          "name": "retryAfter",
+          "type": "Long",
+          "what": "Stores the retry after value."
+        },
+        {
+          "name": "body",
+          "type": "JsonNode",
+          "what": "Stores the body value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiTransport.HttpTransport",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "interface",
+      "role": "Defines the network operation used by AI provider adapters.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "request(Method method,String url,List<Map.Entry<String,String>> headers,JsonNode body,Duration timeout)",
+          "what": "Sends one provider request with a deadline.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTransport.HttpResponse",
+        "AiTransport.Method",
+        "AiTransport.TransportException",
+        "VerdictCache.Entry"
+      ]
+    },
+    {
+      "name": "AiTransport.JdkHttpTransport",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Sends AI requests with the JDK HTTP client.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "JdkHttpTransport()",
+          "what": "JDK HTTP transport.",
+          "calls": []
+        },
+        {
+          "sig": "HttpResponse request(Method method, String url, List<Map.Entry<String, String>> headers, JsonNode body, Duration timeout)",
+          "what": "Builds the HTTP request, sends it, and parses status and JSON.",
+          "calls": [
+            "AiTransport.JdkHttpTransport.parseBody"
+          ]
+        },
+        {
+          "sig": "Long parseRetryAfter(String value)",
+          "what": "Parse retry after.",
+          "calls": []
+        },
+        {
+          "sig": "JsonNode parseBody(String text)",
+          "what": "Parse body.",
+          "calls": []
+        },
+        {
+          "sig": "String clipUnicode(String text, int maxChars)",
+          "what": "Clip unicode.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiConfig",
+        "AiTransport.HttpResponse",
+        "AiTransport.HttpTransport",
+        "AiTransport.Method",
+        "AiTransport.TransportErrorKind",
+        "AiTransport.TransportException",
+        "VerdictCache.Entry"
+      ]
+    },
+    {
+      "name": "AiTransport.Method",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "enum",
+      "role": "Choices used by AiTransport.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "AiTransport.TransportErrorKind",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "enum",
+      "role": "Choices used by AiTransport.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "AiTransport.TransportException",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "class",
+      "role": "Helper used by AiTransport.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "TransportException(TransportErrorKind kind, Throwable cause)",
+          "what": "Transport exception.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTransport.TransportErrorKind"
+      ]
+    },
+    {
+      "name": "AiTypes",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "services",
+      "kind": "class",
+      "role": "Defines AI identifiers, transfer records, and typed errors.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiTypes()",
+          "what": "Creates AiTypes.",
+          "calls": []
+        },
+        {
+          "sig": "String providerName(String id)",
+          "what": "Provider name.",
+          "calls": []
+        },
+        {
+          "sig": "record OverviewRequest(String scope, JsonNode payload)",
+          "what": "Overview request.",
+          "calls": []
+        },
+        {
+          "sig": "record ModelList(List<String> models)",
+          "what": "Model list.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiTypes.AiErrorBody",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record AiErrorBody(String code, String message, Long retryAfterSeconds)",
+          "what": "AI error body.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiTypes.AiErrorException",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "errors",
+      "kind": "class",
+      "role": "Carries a machine-readable AI error code and retry delay.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "AiErrorException(String code, String message, Long retryAfterSeconds)",
+          "what": "AI error exception.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorBody body()",
+          "what": "Body.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException withRetry(long seconds)",
+          "what": "With retry.",
+          "calls": []
+        },
+        {
+          "sig": "String toString()",
+          "what": "Converts to string.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException of(String code, String message)",
+          "what": "Of.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException consent()",
+          "what": "Consent.",
+          "calls": []
+        },
+        {
+          "sig": "AiErrorException noKey()",
+          "what": "No key.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes.AiErrorBody"
+      ]
+    },
+    {
+      "name": "AiTypes.AiStatus",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record AiStatus(List<ProviderStatus> providers, boolean consentGiven, boolean available)",
+          "what": "AI status.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes.ProviderStatus"
+      ]
+    },
+    {
+      "name": "AiTypes.Finding",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes.OverviewRequest"
+      ]
+    },
+    {
+      "name": "AiTypes.ModelList",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes.TestResult"
+      ]
+    },
+    {
+      "name": "AiTypes.Overview",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record Finding(String level, String text)",
+          "what": "Finding.",
+          "calls": []
+        },
+        {
+          "sig": "record Overview(String headline, String summary, List<Finding> findings, String explanation, List<String> tips, String provider, String model)",
+          "what": "Overview.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AiTypes.Finding"
+      ]
+    },
+    {
+      "name": "AiTypes.OverviewRequest",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiTypes.ProviderStatus",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record ProviderStatus(String id, String name, boolean hasKey, String keyHint, String model, String baseUrl, String state, Long cooldownUntil)",
+          "what": "Provider status.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiTypes.SettingsPatch",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record SettingsPatch(String provider, String apiKey, String baseUrl, String model, Boolean consent)",
+          "what": "Settings patch.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AiTypes.TestResult",
+      "package": "com.dac.threatdetector.core.ai",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by AiTypes.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record TestResult(boolean ok, String message, String model)",
+          "what": "Test result.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "AnalysisRequest",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Carries one input, optional identifier, and optional input type.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "inputType",
+          "type": "InputType",
+          "what": "Stores the input type value."
+        },
+        {
+          "name": "content",
+          "type": "String",
+          "what": "Stores the content value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "AnalysisRequest(record components)",
+          "what": "Validates or normalizes the supplied record components.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "InputType"
+      ]
+    },
+    {
+      "name": "App",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Hosts the JavaFX WebView and attaches the shared bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "void start(Stage primaryStage)",
+          "what": "Starts the web host, WebView, bridge, window, and page load handlers.",
+          "calls": [
+            "WebHost.start",
+            "FxBridgeHost.setNavPrepare"
+          ]
+        },
+        {
+          "sig": "String value(List<String> args, String prefix, String fallback)",
+          "what": "Value.",
+          "calls": []
+        },
+        {
+          "sig": "void applyWindowGeometry(Stage target, Scene scene)",
+          "what": "Apply window geometry.",
+          "calls": []
+        },
+        {
+          "sig": "WindowState.Area areaOf(Screen screen)",
+          "what": "Area of.",
+          "calls": []
+        },
+        {
+          "sig": "String fmt(WindowState.Bounds bounds)",
+          "what": "Fmt.",
+          "calls": []
+        },
+        {
+          "sig": "double round(double value)",
+          "what": "Round.",
+          "calls": []
+        },
+        {
+          "sig": "void saveWindowState()",
+          "what": "Save window state.",
+          "calls": []
+        },
+        {
+          "sig": "void captureWindowReport()",
+          "what": "Capture window report.",
+          "calls": []
+        },
+        {
+          "sig": "void onPageReady()",
+          "what": "Exposes the bridge to JavaScript and enables reply delivery.",
+          "calls": [
+            "FxBridgeHost.attach",
+            "Bridge.setSubscriptions",
+            "Bridge.attachPage",
+            "Bridge.setPageReady"
+          ]
+        },
+        {
+          "sig": "void cachePageImage()",
+          "what": "Cache page image.",
+          "calls": []
+        },
+        {
+          "sig": "void captureNavSnapshot()",
+          "what": "Capture nav snapshot.",
+          "calls": []
+        },
+        {
+          "sig": "void holdAnimations(int millis)",
+          "what": "Hold animations.",
+          "calls": []
+        },
+        {
+          "sig": "void showNavCurtain()",
+          "what": "Show nav curtain.",
+          "calls": []
+        },
+        {
+          "sig": "void hideNavCurtain()",
+          "what": "Hide nav curtain.",
+          "calls": []
+        },
+        {
+          "sig": "void runSmokePhase(JSObject window)",
+          "what": "Run smoke phase.",
+          "calls": []
+        },
+        {
+          "sig": "void attachSmokeBridge(JSObject window)",
+          "what": "Attach smoke bridge.",
+          "calls": []
+        },
+        {
+          "sig": "void startSmoke(JSObject window)",
+          "what": "Start smoke.",
+          "calls": []
+        },
+        {
+          "sig": "void setTheme(String theme)",
+          "what": "Set theme.",
+          "calls": []
+        },
+        {
+          "sig": "void checkTheme(JSObject window, String phase)",
+          "what": "Check theme.",
+          "calls": []
+        },
+        {
+          "sig": "void afterThemeCheck(Map<String, Object> result)",
+          "what": "After theme check.",
+          "calls": []
+        },
+        {
+          "sig": "void beginLightCheck()",
+          "what": "Begin light check.",
+          "calls": []
+        },
+        {
+          "sig": "void startBatch()",
+          "what": "Start batch.",
+          "calls": []
+        },
+        {
+          "sig": "void runPerf(JSObject window)",
+          "what": "Run perf.",
+          "calls": []
+        },
+        {
+          "sig": "void runCompatAudit(JSObject window)",
+          "what": "Run compat audit.",
+          "calls": []
+        },
+        {
+          "sig": "Path testDataset()",
+          "what": "Test dataset.",
+          "calls": []
+        },
+        {
+          "sig": "void writeFailureReport(String message)",
+          "what": "Write failure report.",
+          "calls": []
+        },
+        {
+          "sig": "stop(…)",
+          "what": "Closes bridge workers and the local web host.",
+          "calls": [
+            "Bridge.close",
+            "WebHost.close"
+          ]
+        }
+      ],
+      "uses": [
+        "Bridge",
+        "FxBridgeHost",
+        "WebHost"
+      ]
+    },
+    {
+      "name": "App.CompatCallback",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Helper used by App.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "App.PerfCallback",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Helper used by App.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "void failPerfNavigation(String newUrl)",
+          "what": "Fail perf navigation.",
+          "calls": []
+        },
+        {
+          "sig": "void phase(String name)",
+          "what": "Phase.",
+          "calls": []
+        },
+        {
+          "sig": "void report(String json)",
+          "what": "Report.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "App.SmokeCallback",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Helper used by App.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "void failRun(String message)",
+          "what": "Fail run.",
+          "calls": []
+        },
+        {
+          "sig": "void failRun(String context, Throwable error)",
+          "what": "Fail run.",
+          "calls": []
+        },
+        {
+          "sig": "boolean harnessMode()",
+          "what": "Harness mode.",
+          "calls": []
+        },
+        {
+          "sig": "void after(Duration delay, Runnable action)",
+          "what": "After.",
+          "calls": []
+        },
+        {
+          "sig": "void runScreenshotHooks()",
+          "what": "Run screenshot hooks.",
+          "calls": []
+        },
+        {
+          "sig": "Path screenshotPath()",
+          "what": "Screenshot path.",
+          "calls": []
+        },
+        {
+          "sig": "void captureScreenshot(Path out)",
+          "what": "Capture screenshot.",
+          "calls": []
+        },
+        {
+          "sig": "void stop()",
+          "what": "Stop.",
+          "calls": []
+        },
+        {
+          "sig": "void themeChecked(String json)",
+          "what": "Theme checked.",
+          "calls": []
+        },
+        {
+          "sig": "void themeError(String message)",
+          "what": "Theme error.",
+          "calls": []
+        },
+        {
+          "sig": "void done(String json)",
+          "what": "Done.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "BatchRegistry",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "class",
+      "role": "Tracks cancellation tokens for active batches.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "void insert(String batchId, CancellationToken token)",
+          "what": "Registers a token under its batch identifier.",
+          "calls": []
+        },
+        {
+          "sig": "boolean cancel(String batchId)",
+          "what": "Cancels a known batch and returns whether it existed.",
+          "calls": []
+        },
+        {
+          "sig": "void remove(String batchId)",
+          "what": "Removes a finished batch token.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "CancellationToken"
+      ]
+    },
+    {
+      "name": "Bridge",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Routes JavaScript commands to workers and streams JSON replies and events.",
+      "fields": [
+        {
+          "name": "workers",
+          "type": "ExecutorService",
+          "what": "Runs commands and batches on virtual threads."
+        },
+        {
+          "name": "registry",
+          "type": "BatchRegistry",
+          "what": "Stores active batch cancellation tokens."
+        },
+        {
+          "name": "outbox",
+          "type": "LinkedHashMap<Object,String>",
+          "what": "Queues serialized replies and events for UI delivery."
+        },
+        {
+          "name": "subscribed",
+          "type": "Set<String>",
+          "what": "Tracks events with active JavaScript listeners."
+        },
+        {
+          "name": "chunkEvents",
+          "type": "int",
+          "what": "Adapts each UI delivery chunk to measured duration."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "Bridge(BridgeHost host)",
+          "what": "Creates Bridge.",
+          "calls": []
+        },
+        {
+          "sig": "Bridge(BridgeHost host, Path aiConfigPath)",
+          "what": "Creates Bridge.",
+          "calls": []
+        },
+        {
+          "sig": "Path defaultAiConfigPath()",
+          "what": "Default AI config path.",
+          "calls": []
+        },
+        {
+          "sig": "void setPageReady(boolean ready)",
+          "what": "Set page ready.",
+          "calls": []
+        },
+        {
+          "sig": "void attachPage()",
+          "what": "Attach page.",
+          "calls": []
+        },
+        {
+          "sig": "void navPrepare()",
+          "what": "Nav prepare.",
+          "calls": []
+        },
+        {
+          "sig": "void detach()",
+          "what": "Detach.",
+          "calls": []
+        },
+        {
+          "sig": "void subscribe(String name, boolean on)",
+          "what": "Subscribe.",
+          "calls": []
+        },
+        {
+          "sig": "void setSubscriptions(String jsonArray)",
+          "what": "Set subscriptions.",
+          "calls": []
+        },
+        {
+          "sig": "void call(String callId, String command, String jsonArgs)",
+          "what": "Parses one command envelope and dispatches it to the requested operation.",
+          "calls": [
+            "Bridge.analyzeItem",
+            "Bridge.analyzeCsv",
+            "Bridge.analyzeCsvContent",
+            "Bridge.cancelBatch",
+            "AiCommands.aiOverview"
+          ]
+        },
+        {
+          "sig": "void submit(String callId, Command command)",
+          "what": "Runs a command on a virtual thread and converts failures into rejects.",
+          "calls": []
+        },
+        {
+          "sig": "void analyzeItem(String callId, JsonNode args)",
+          "what": "Builds a request, analyzes it, converts the result, and queues the reply.",
+          "calls": [
+            "Engine.analyzeItem",
+            "ItemResult.toIpcShape",
+            "Bridge.resolve"
+          ]
+        },
+        {
+          "sig": "void analyzeCsv(String callId, JsonNode args)",
+          "what": "Parses a CSV path and starts its batch asynchronously.",
+          "calls": [
+            "CsvParser.parseCsvFile",
+            "Bridge.startBatch"
+          ]
+        },
+        {
+          "sig": "void analyzeCsvContent(String callId, JsonNode args)",
+          "what": "Parses uploaded CSV text and starts its batch asynchronously.",
+          "calls": [
+            "CsvParser.parseCsvText",
+            "Bridge.startBatch"
+          ]
+        },
+        {
+          "sig": "void startBatch(String callId, List<CsvRowItem> items, JsonNode options)",
+          "what": "Registers cancellation, replies with the batch ID, then starts the engine.",
+          "calls": [
+            "BatchRegistry.insert",
+            "Bridge.resolve",
+            "Engine.runBatch",
+            "BatchRegistry.remove"
+          ]
+        },
+        {
+          "sig": "void cancelBatch(String callId, JsonNode args)",
+          "what": "Finds the active batch and requests cooperative cancellation.",
+          "calls": [
+            "BatchRegistry.cancel"
+          ]
+        },
+        {
+          "sig": "void pickCsv(String callId)",
+          "what": "Pick CSV.",
+          "calls": []
+        },
+        {
+          "sig": "void systemTheme(String callId)",
+          "what": "System theme.",
+          "calls": []
+        },
+        {
+          "sig": "void aiGetStatus(String callId)",
+          "what": "AI get status.",
+          "calls": []
+        },
+        {
+          "sig": "void aiSaveSettings(String callId, JsonNode args)",
+          "what": "AI save settings.",
+          "calls": []
+        },
+        {
+          "sig": "void aiClearKey(String callId, JsonNode args)",
+          "what": "AI clear key.",
+          "calls": []
+        },
+        {
+          "sig": "void aiTestConnection(String callId, JsonNode args)",
+          "what": "AI test connection.",
+          "calls": []
+        },
+        {
+          "sig": "void aiListModels(String callId, JsonNode args)",
+          "what": "AI list models.",
+          "calls": []
+        },
+        {
+          "sig": "void aiOverview(String callId, JsonNode args)",
+          "what": "AI overview.",
+          "calls": []
+        },
+        {
+          "sig": "void emit(String name, Object payload)",
+          "what": "Serializes subscribed events and queues them for page delivery.",
+          "calls": [
+            "Bridge.enqueue"
+          ]
+        },
+        {
+          "sig": "String coalesceKey(String name, Object payload)",
+          "what": "Coalesce key.",
+          "calls": []
+        },
+        {
+          "sig": "void resolve(String callId, Object payload)",
+          "what": "Serializes a successful command reply into the outbox.",
+          "calls": []
+        },
+        {
+          "sig": "void reject(String callId, String message)",
+          "what": "Serializes a command failure into the outbox.",
+          "calls": []
+        },
+        {
+          "sig": "void reject(String callId, Throwable error)",
+          "what": "Serializes a command failure into the outbox.",
+          "calls": []
+        },
+        {
+          "sig": "void enqueue(String messageJson, String coalesceKey)",
+          "what": "Coalesces progress, bounds stale updates, and schedules UI delivery.",
+          "calls": [
+            "BridgeHost.runOnUiThread"
+          ]
+        },
+        {
+          "sig": "void deliverChunk()",
+          "what": "Sends a measured message batch and schedules remaining messages.",
+          "calls": [
+            "BridgeHost.deliver",
+            "Bridge.adaptChunk"
+          ]
+        },
+        {
+          "sig": "void adaptChunk(int sent, long nanos)",
+          "what": "Changes chunk size to keep UI delivery near eight milliseconds.",
+          "calls": []
+        },
+        {
+          "sig": "String jsString(String value)",
+          "what": "Js string.",
+          "calls": []
+        },
+        {
+          "sig": "close(…)",
+          "what": "Stops bridge workers immediately during application shutdown.",
+          "calls": [
+            "ExecutorService.shutdownNow"
+          ]
+        }
+      ],
+      "uses": [
+        "AiCommands",
+        "AiService",
+        "AiTransport",
+        "AiTransport.JdkHttpTransport",
+        "AiTypes",
+        "AiTypes.AiErrorException",
+        "AiTypes.OverviewRequest",
+        "AiTypes.SettingsPatch",
+        "AnalysisRequest",
+        "BatchRegistry",
+        "BridgeHost",
+        "CancellationToken",
+        "CsvParser",
+        "CsvParser.CsvRowItem",
+        "Engine",
+        "InputType",
+        "IpcAnalysisResult",
+        "ThreatException"
+      ]
+    },
+    {
+      "name": "Bridge.BatchDoneEvent",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "record",
+      "role": "Immutable data used by Bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String message(Throwable error)",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "Bridge.BatchStartInfo",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "record",
+      "role": "Immutable data used by Bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "Bridge.Command",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "interface",
+      "role": "Contract used by Bridge.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "Bridge.ItemDoneEvent",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "record",
+      "role": "Immutable data used by Bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "Bridge.ItemStartEvent",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "record",
+      "role": "Immutable data used by Bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String requireText(JsonNode args, String field)",
+          "what": "Require text.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "Bridge.ProgressEvent",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "record",
+      "role": "Immutable data used by Bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "Bridge.Sink",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Converts engine callbacks into JavaScript analysis events.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "long nowMs()",
+          "what": "Now ms.",
+          "calls": []
+        },
+        {
+          "sig": "void close()",
+          "what": "Close.",
+          "calls": []
+        },
+        {
+          "sig": "record BatchStartInfo(String batchId, int total)",
+          "what": "Batch start info.",
+          "calls": []
+        },
+        {
+          "sig": "record ItemStartEvent(String id, String input)",
+          "what": "Item start event.",
+          "calls": []
+        },
+        {
+          "sig": "record ItemDoneEvent(String input, IpcAnalysisResult result)",
+          "what": "Item done event.",
+          "calls": []
+        },
+        {
+          "sig": "record ProgressEvent(String batchId, int done, int total, int pct)",
+          "what": "Progress event.",
+          "calls": []
+        },
+        {
+          "sig": "record BatchDoneEvent(String batchId, int count, List<IpcAnalysisResult> results)",
+          "what": "Batch done event.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "Bridge.BatchDoneEvent",
+        "Bridge.BatchStartInfo",
+        "Bridge.ItemDoneEvent",
+        "Bridge.ItemStartEvent",
+        "Bridge.ProgressEvent",
+        "IpcAnalysisResult",
+        "ThreatException"
+      ]
+    },
+    {
+      "name": "BridgeHost",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "interface",
+      "role": "Defines UI operations required by the bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "runOnUiThread(Runnable task)",
+          "what": "Schedules work on the host UI thread.",
+          "calls": []
+        },
+        {
+          "sig": "deliver(String messagesJson)",
+          "what": "Delivers one JSON array to the page.",
+          "calls": []
+        },
+        {
+          "sig": "pickCsv(Consumer<String> onPath,Consumer<Throwable> onError)",
+          "what": "Opens a CSV picker and returns exactly one outcome.",
+          "calls": []
+        },
+        {
+          "sig": "navPrepare()",
+          "what": "Prepares the host before internal page navigation.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "CancellationToken",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "class",
+      "role": "Shares a thread-safe cooperative cancellation signal.",
+      "fields": [
+        {
+          "name": "cancelled",
+          "type": "AtomicBoolean",
+          "what": "Publishes cancellation safely across worker threads."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "void cancel()",
+          "what": "Publishes cancellation to all readers.",
+          "calls": []
+        },
+        {
+          "sig": "boolean isCancelled()",
+          "what": "Returns the current cancellation state.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "CsvParser",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "class",
+      "role": "Reads bounded CSV input and preserves malformed rows as NotVerified items.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record CsvRowItem(String id, InputType inputType, String content, int rowIndex, NotVerifiedReason parseError)",
+          "what": "CSV row item.",
+          "calls": []
+        },
+        {
+          "sig": "CsvParser()",
+          "what": "Creates CsvParser.",
+          "calls": []
+        },
+        {
+          "sig": "List<CsvRowItem> parseCsvFile(Path path)",
+          "what": "Checks file size, reads UTF-8 text, and parses CSV rows.",
+          "calls": [
+            "CsvParser.parseRows"
+          ]
+        },
+        {
+          "sig": "List<CsvRowItem> parseCsvText(String label, String text)",
+          "what": "Checks text size and parses uploaded CSV content.",
+          "calls": [
+            "CsvParser.parseRows"
+          ]
+        },
+        {
+          "sig": "void ensureUsableCsv(String label, long size)",
+          "what": "Ensure usable CSV.",
+          "calls": []
+        },
+        {
+          "sig": "List<CsvRowItem> parseRows(String label, String rawText)",
+          "what": "Detects the dialect and converts each line into a row item.",
+          "calls": [
+            "CsvParser.headerDialect",
+            "CsvParser.sniffDialect",
+            "CsvParser.parseTypedRow",
+            "CsvParser.parsePlainRow"
+          ]
+        },
+        {
+          "sig": "Dialect headerDialect(String line)",
+          "what": "Recognizes typed and plain CSV headers.",
+          "calls": []
+        },
+        {
+          "sig": "Dialect sniffDialect(String line)",
+          "what": "Infers the dialect when the CSV has no header.",
+          "calls": []
+        },
+        {
+          "sig": "String field0(String[] fields, int index)",
+          "what": "Field0.",
+          "calls": []
+        },
+        {
+          "sig": "String unquote(String field)",
+          "what": "Unquote.",
+          "calls": []
+        },
+        {
+          "sig": "CsvRowItem malformedRow(int rowNum)",
+          "what": "Malformed row.",
+          "calls": []
+        },
+        {
+          "sig": "CsvRowItem parseTypedRow(String line, int rowNum)",
+          "what": "Reads identifier, input type, and content columns.",
+          "calls": [
+            "CsvParser.readRecord"
+          ]
+        },
+        {
+          "sig": "CsvRowItem parsePlainRow(String line, int rowNum)",
+          "what": "Reads the first column and detects its input type.",
+          "calls": [
+            "CsvParser.readRecord",
+            "Validator.detectInputType"
+          ]
+        },
+        {
+          "sig": "List<String> readRecord(String line)",
+          "what": "Uses Commons CSV to parse one flexible-width record.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "InputType",
+        "NotVerifiedReason",
+        "NotVerifiedReason.InvalidCsvRow",
+        "ThreatException",
+        "Validator"
+      ]
+    },
+    {
+      "name": "CsvParser.CsvRowItem",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "record",
+      "role": "Carries one CSV row, including any typed parse failure.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "inputType",
+          "type": "InputType",
+          "what": "Stores the input type value."
+        },
+        {
+          "name": "content",
+          "type": "String",
+          "what": "Stores the content value."
+        },
+        {
+          "name": "rowIndex",
+          "type": "int",
+          "what": "Stores the row index value."
+        },
+        {
+          "name": "parseError",
+          "type": "NotVerifiedReason",
+          "what": "Stores the parse error value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "InputType",
+        "NotVerifiedReason"
+      ]
+    },
+    {
+      "name": "CsvParser.Dialect",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "enum",
+      "role": "Choices used by CsvParser.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "Engine",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "class",
+      "role": "Analyzes single items and runs bounded concurrent CSV batches.",
+      "fields": [
+        {
+          "name": "VERDICTS",
+          "type": "VerdictCache",
+          "what": "Caches assessed and NotVerified verdicts for ten minutes."
+        },
+        {
+          "name": "PROGRESS_FLUSH_MS",
+          "type": "long",
+          "what": "Limits progress callbacks to one every forty milliseconds."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "Engine()",
+          "what": "Creates Engine.",
+          "calls": []
+        },
+        {
+          "sig": "ItemResult analyzeItem(AnalysisRequest request)",
+          "what": "Validates input, reuses cached verdicts, applies rules, and returns one result.",
+          "calls": [
+            "Validator.detectInputType",
+            "Validator.validateInput",
+            "VerdictCache.get",
+            "UrlInspector.parse",
+            "UrlRules.evaluate",
+            "MessageRules.evaluate",
+            "Scorer.scoreHits",
+            "VerdictCache.put"
+          ]
+        },
+        {
+          "sig": "List<ItemResult> runBatch(List<CsvRowItem> items, EventSink sink, CancellationToken cancelToken, int concurrencyLimit, long minItemDurationMs)",
+          "what": "Runs rows concurrently and emits ordered lifecycle callbacks.",
+          "calls": [
+            "CancellationToken.isCancelled",
+            "EventSink.onItemStart",
+            "Engine.ItemAnalyzer.analyze",
+            "EventSink.onItemDone",
+            "EventSink.onProgress",
+            "EventSink.onBatchDone"
+          ]
+        },
+        {
+          "sig": "ItemResult cancelledResult(CsvRowItem item)",
+          "what": "Creates a NotVerified result for a cancelled row.",
+          "calls": []
+        },
+        {
+          "sig": "ItemResult notVerified(CsvRowItem item, NotVerifiedReason reason)",
+          "what": "Builds an item result without assigning a risk score.",
+          "calls": []
+        },
+        {
+          "sig": "ItemResult notVerified(String id, InputType inputType, String content, NotVerifiedReason reason)",
+          "what": "Builds an item result without assigning a risk score.",
+          "calls": []
+        },
+        {
+          "sig": "String panicMessage(Throwable error)",
+          "what": "Extracts a safe failure message for an unexpected item error.",
+          "calls": []
+        },
+        {
+          "sig": "long elapsedMs(long startNanos)",
+          "what": "Elapsed ms.",
+          "calls": []
+        },
+        {
+          "sig": "String uuidSimple()",
+          "what": "Uuid simple.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AnalysisRequest",
+        "CancellationToken",
+        "CsvParser.CsvRowItem",
+        "EventSink",
+        "InputType",
+        "ItemResult",
+        "MessageRules",
+        "NotVerifiedReason",
+        "NotVerifiedReason.BatchCancelled",
+        "NotVerifiedReason.ExecutionPanicked",
+        "Scorer",
+        "ThreatException",
+        "UrlInspector",
+        "UrlInspector.ParsedUrl",
+        "UrlRules",
+        "Validator",
+        "Verdict",
+        "Verdict.NotVerified",
+        "VerdictCache"
+      ]
+    },
+    {
+      "name": "Engine.ItemAnalyzer",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "interface",
+      "role": "Allows tests to replace single-item analysis.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "analyze(AnalysisRequest request)",
+          "what": "Analyzes one request or throws a test-injected failure.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "AnalysisRequest",
+        "ItemResult"
+      ]
+    },
+    {
+      "name": "EventSink",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "interface",
+      "role": "Receives item, progress, and batch callbacks from the engine.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "onItemStart(String itemId,String content)",
+          "what": "Signals that one row started.",
+          "calls": []
+        },
+        {
+          "sig": "onItemDone(IpcAnalysisResult result)",
+          "what": "Delivers one completed row result.",
+          "calls": []
+        },
+        {
+          "sig": "onProgress(int done,int total)",
+          "what": "Reports completed and total row counts.",
+          "calls": []
+        },
+        {
+          "sig": "onBatchDone(int count,List<IpcAnalysisResult> results)",
+          "what": "Delivers the final result list.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "IpcAnalysisResult"
+      ]
+    },
+    {
+      "name": "FxBridgeHost",
+      "package": "com.dac.threatdetector.app.bridge",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Connects the bridge to JavaFX WebView and native file pickers.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "FxBridgeHost(Stage stage)",
+          "what": "Creates FxBridgeHost.",
+          "calls": []
+        },
+        {
+          "sig": "void setNavPrepare(Runnable action)",
+          "what": "Set nav prepare.",
+          "calls": []
+        },
+        {
+          "sig": "void navPrepare()",
+          "what": "Nav prepare.",
+          "calls": []
+        },
+        {
+          "sig": "void attach(JSObject window)",
+          "what": "Attach.",
+          "calls": []
+        },
+        {
+          "sig": "String subscriptions()",
+          "what": "Subscriptions.",
+          "calls": []
+        },
+        {
+          "sig": "void runOnUiThread(Runnable task)",
+          "what": "Run on UI thread.",
+          "calls": []
+        },
+        {
+          "sig": "void deliver(String messagesJson)",
+          "what": "Calls the page shim with one JSON message array.",
+          "calls": [
+            "JSObject.call"
+          ]
+        },
+        {
+          "sig": "void pickCsv(Consumer<String> onPath, Consumer<Throwable> onError)",
+          "what": "Pick CSV.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "BridgeHost"
+      ]
+    },
+    {
+      "name": "InputType",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "enum",
+      "role": "Classifies input as URL or message and converts wire values.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String wireValue()",
+          "what": "Returns the lowercase JavaScript wire value.",
+          "calls": []
+        },
+        {
+          "sig": "InputType fromWire(String raw)",
+          "what": "Accepts only exact lowercase URL and message values.",
+          "calls": []
+        },
+        {
+          "sig": "String toString()",
+          "what": "Converts to string.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "IpcAnalysisResult",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Defines the camelCase analysis payload consumed by JavaScript.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "inputType",
+          "type": "String",
+          "what": "Stores the input type value."
+        },
+        {
+          "name": "input",
+          "type": "String",
+          "what": "Stores the input value."
+        },
+        {
+          "name": "riskLevel",
+          "type": "String",
+          "what": "Stores the risk level value."
+        },
+        {
+          "name": "risk",
+          "type": "String",
+          "what": "Stores the risk value."
+        },
+        {
+          "name": "state",
+          "type": "String",
+          "what": "Stores the state value."
+        },
+        {
+          "name": "score",
+          "type": "Integer",
+          "what": "Stores the score value."
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "what": "Stores the status value."
+        },
+        {
+          "name": "category",
+          "type": "String",
+          "what": "Stores the category value."
+        },
+        {
+          "name": "details",
+          "type": "String",
+          "what": "Stores the details value."
+        },
+        {
+          "name": "reasons",
+          "type": "java.util.List<String>",
+          "what": "Stores the reasons value."
+        },
+        {
+          "name": "triggeredRules",
+          "type": "java.util.List<IpcRuleHit>",
+          "what": "Stores the triggered rules value."
+        },
+        {
+          "name": "recommendation",
+          "type": "String",
+          "what": "Stores the recommendation value."
+        },
+        {
+          "name": "error",
+          "type": "IpcError",
+          "what": "Stores the error value."
+        },
+        {
+          "name": "durationMs",
+          "type": "long",
+          "what": "Stores the duration ms value."
+        },
+        {
+          "name": "ts",
+          "type": "long",
+          "what": "Stores the ts value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "IpcError",
+        "IpcRuleHit"
+      ]
+    },
+    {
+      "name": "IpcError",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Carries a NotVerified error kind and message to JavaScript.",
+      "fields": [
+        {
+          "name": "kind",
+          "type": "String",
+          "what": "Stores the kind value."
+        },
+        {
+          "name": "message",
+          "type": "String",
+          "what": "Stores the message value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "IpcRuleHit",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Carries one triggered rule to JavaScript.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "description",
+          "type": "String",
+          "what": "Stores the description value."
+        },
+        {
+          "name": "points",
+          "type": "int",
+          "what": "Stores the points value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "ItemResult",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Combines input, verdict, and duration, then builds the UI payload.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "inputType",
+          "type": "InputType",
+          "what": "Stores the input type value."
+        },
+        {
+          "name": "content",
+          "type": "String",
+          "what": "Stores the content value."
+        },
+        {
+          "name": "verdict",
+          "type": "Verdict",
+          "what": "Stores the verdict value."
+        },
+        {
+          "name": "durationMs",
+          "type": "long",
+          "what": "Stores the duration ms value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "IpcAnalysisResult toIpcShape(long currentTs)",
+          "what": "Maps assessed or NotVerified verdicts into the frozen JavaScript result shape.",
+          "calls": [
+            "RiskLevel.label",
+            "RiskLevel.wireValue",
+            "NotVerifiedReason.message",
+            "NotVerifiedReason.debugKind"
+          ]
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "InputType",
+        "IpcAnalysisResult",
+        "IpcRuleHit",
+        "RiskLevel",
+        "RuleHit",
+        "Verdict",
+        "Verdict.Assessed",
+        "Verdict.NotVerified"
+      ]
+    },
+    {
+      "name": "JcefApp",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Hosts Chromium and connects page messages to the bridge.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "JcefApp()",
+          "what": "Creates JcefApp.",
+          "calls": []
+        },
+        {
+          "sig": "void start(String[] args)",
+          "what": "Builds CEF off the UI thread and opens the Chromium window.",
+          "calls": [
+            "JcefApp.buildCefApp",
+            "JcefApp.showWindow"
+          ]
+        },
+        {
+          "sig": "CefApp buildCefApp(boolean devtools)",
+          "what": "Configures the installed CEF runtime, profile, logging, and rendering flags.",
+          "calls": []
+        },
+        {
+          "sig": "void showWindow(CefApp app, String verifyUrl)",
+          "what": "Creates the browser, message router, bridge, handlers, and Swing window.",
+          "calls": [
+            "WebHost.start",
+            "CefMessageRouter.create",
+            "Bridge.attachPage",
+            "Bridge.setPageReady"
+          ]
+        },
+        {
+          "sig": "boolean onConsoleMessage(CefBrowser browser, CefSettings.LogSeverity level, String message, String source, int line)",
+          "what": "Handles the console message callback.",
+          "calls": []
+        },
+        {
+          "sig": "boolean onPreKeyEvent(CefBrowser browser, CefKeyEvent event, BoolRef isKeyboardShortcut)",
+          "what": "Handles the pre key event callback.",
+          "calls": []
+        },
+        {
+          "sig": "void onLoadStart(CefBrowser browser, CefFrame frame, CefRequest.TransitionType type)",
+          "what": "Handles the load start callback.",
+          "calls": []
+        },
+        {
+          "sig": "void onLoadEnd(CefBrowser browser, CefFrame frame, int httpStatusCode)",
+          "what": "Handles the load end callback.",
+          "calls": []
+        },
+        {
+          "sig": "void windowClosing(WindowEvent event)",
+          "what": "Window closing.",
+          "calls": []
+        },
+        {
+          "sig": "boolean isZoomKey(int keyCode)",
+          "what": "Checks is zoom key.",
+          "calls": []
+        },
+        {
+          "sig": "void runVerification(CefBrowser browser, String url, ObjectMapper mapper)",
+          "what": "Runs the opt-in release analysis inside the loaded page.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "Bridge",
+        "JcefBridgeHost",
+        "WebHost"
+      ]
+    },
+    {
+      "name": "JcefApp.QueryHandler",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Helper used by JcefApp.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "void finishVerification(String payload)",
+          "what": "Finish verification.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "JcefBridgeHost",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Delivers bridge messages through Chromium and opens Swing file pickers.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "void runOnUiThread(Runnable task)",
+          "what": "Run on UI thread.",
+          "calls": []
+        },
+        {
+          "sig": "void deliver(String messagesJson)",
+          "what": "Injects one JSON message array into the page shim.",
+          "calls": [
+            "CefBrowser.executeJavaScript"
+          ]
+        },
+        {
+          "sig": "void pickCsv(Consumer<String> onPath, Consumer<Throwable> onError)",
+          "what": "Pick CSV.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "BridgeHost"
+      ]
+    },
+    {
+      "name": "JcefLauncher",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Starts the packaged application in Chromium mode.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "JcefLauncher()",
+          "what": "Creates JcefLauncher.",
+          "calls": []
+        },
+        {
+          "sig": "void main(String[] args)",
+          "what": "Main.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "Launcher"
+      ]
+    },
+    {
+      "name": "Launcher",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Chooses JavaFX or Chromium and configures application logging.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "Launcher()",
+          "what": "Creates Launcher.",
+          "calls": []
+        },
+        {
+          "sig": "void main(String[] args)",
+          "what": "Main.",
+          "calls": []
+        },
+        {
+          "sig": "void configureLogging()",
+          "what": "Configure logging.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "App",
+        "JcefApp"
+      ]
+    },
+    {
+      "name": "MessageRules",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "class",
+      "role": "Scores pressure phrases and embedded links in messages.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record PhraseRule(List<String> phrases, String id, String description, int points)",
+          "what": "Phrase rule.",
+          "calls": []
+        },
+        {
+          "sig": "MessageRules()",
+          "what": "Creates MessageRules.",
+          "calls": []
+        },
+        {
+          "sig": "List<RuleHit> evaluate(String text)",
+          "what": "Scores phrase rules and runs URL rules on embedded links.",
+          "calls": [
+            "UrlInspector.parse",
+            "UrlRules.evaluate"
+          ]
+        }
+      ],
+      "uses": [
+        "RuleHit"
+      ]
+    },
+    {
+      "name": "MessageRules.PhraseRule",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "record",
+      "role": "Matches a phrase group and supplies its rule metadata.",
+      "fields": [
+        {
+          "name": "phrases",
+          "type": "List<String>",
+          "what": "Stores the phrases value."
+        },
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "description",
+          "type": "String",
+          "what": "Stores the description value."
+        },
+        {
+          "name": "points",
+          "type": "int",
+          "what": "Stores the points value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "NotVerifiedReason",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "interface",
+      "role": "Defines why analysis could not produce an assessed verdict.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "NotVerifiedReason.BatchCancelled",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by batch cancellation.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "NotVerifiedReason.IoError"
+      ]
+    },
+    {
+      "name": "NotVerifiedReason.EmptyInput",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by empty input.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "NotVerifiedReason.ExecutionPanicked",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by an unexpected item failure.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String debugKind()",
+          "what": "Debug kind.",
+          "calls": []
+        },
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "NotVerifiedReason.BatchCancelled"
+      ]
+    },
+    {
+      "name": "NotVerifiedReason.InvalidCsvRow",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by an invalid CSV row.",
+      "fields": [
+        {
+          "name": "row",
+          "type": "int",
+          "what": "Stores the row value."
+        },
+        {
+          "name": "details",
+          "type": "String",
+          "what": "Stores the details value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "String debugKind()",
+          "what": "Debug kind.",
+          "calls": []
+        },
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "NotVerifiedReason.OversizedInput"
+      ]
+    },
+    {
+      "name": "NotVerifiedReason.IoError",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by an I/O failure.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String debugKind()",
+          "what": "Debug kind.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "NotVerifiedReason.MalformedUrl",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by a malformed URL.",
+      "fields": [
+        {
+          "name": "details",
+          "type": "String",
+          "what": "Stores the details value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "String debugKind()",
+          "what": "Debug kind.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "NotVerifiedReason.Other",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by another typed failure.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "NotVerifiedReason.ExecutionPanicked"
+      ]
+    },
+    {
+      "name": "NotVerifiedReason.OversizedInput",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by oversized input.",
+      "fields": [
+        {
+          "name": "length",
+          "type": "long",
+          "what": "Stores the length value."
+        },
+        {
+          "name": "max",
+          "type": "int",
+          "what": "Stores the max value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "NotVerifiedReason.WhitespaceOnly",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Explains NotVerified caused by whitespace-only input.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String message()",
+          "what": "Message.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "RiskLevel",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "enum",
+      "role": "Defines Low, Medium, and High assessed risk labels.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "String label()",
+          "what": "Label.",
+          "calls": []
+        },
+        {
+          "sig": "String wireValue()",
+          "what": "Wire value.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "RuleHit",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Stores a triggered rule identifier, explanation, and point value.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "what": "Stores the id value."
+        },
+        {
+          "name": "description",
+          "type": "String",
+          "what": "Stores the description value."
+        },
+        {
+          "name": "points",
+          "type": "int",
+          "what": "Stores the points value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "RuleHit(record components)",
+          "what": "Validates or normalizes the supplied record components.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "Scorer",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "class",
+      "role": "Turns rule points into Low, Medium, or High with a display score.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "Scorer()",
+          "what": "Creates Scorer.",
+          "calls": []
+        },
+        {
+          "sig": "Verdict.Assessed scoreHits(List<RuleHit> hits)",
+          "what": "Sums points, chooses risk, and caps the display score at 99.",
+          "calls": [
+            "Verdict.Assessed"
+          ]
+        }
+      ],
+      "uses": [
+        "RiskLevel",
+        "RuleHit",
+        "Verdict",
+        "Verdict.Assessed"
+      ]
+    },
+    {
+      "name": "ThreatException",
+      "package": "com.dac.threatdetector.core.error",
+      "layer": "errors",
+      "kind": "class",
+      "role": "Represents typed failures that convert to NotVerified reasons.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "ThreatException(Kind kind, String message, long length, int max, int row, String details)",
+          "what": "Creates ThreatException.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException plain(Kind kind, String message)",
+          "what": "Plain.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException withDetails(Kind kind, String message, String details)",
+          "what": "With details.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException emptyInput()",
+          "what": "Empty input.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException whitespaceOnly()",
+          "what": "Whitespace only.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException oversized(long length, int max)",
+          "what": "Oversized.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException malformedUrl(String details)",
+          "what": "Malformed URL.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException csvRow(int row, String details)",
+          "what": "CSV row.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException csvFile(String details)",
+          "what": "CSV file.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException io(String details)",
+          "what": "Io.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException cancelled()",
+          "what": "Checks cancelled.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException taskPanicked(String details)",
+          "what": "Task panicked.",
+          "calls": []
+        },
+        {
+          "sig": "ThreatException other(String details)",
+          "what": "Other.",
+          "calls": []
+        },
+        {
+          "sig": "NotVerifiedReason toNotVerifiedReason()",
+          "what": "Maps every typed failure to an explicit NotVerified reason.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "NotVerifiedReason",
+        "NotVerifiedReason.EmptyInput",
+        "NotVerifiedReason.InvalidCsvRow",
+        "NotVerifiedReason.MalformedUrl",
+        "NotVerifiedReason.OversizedInput",
+        "NotVerifiedReason.WhitespaceOnly"
+      ]
+    },
+    {
+      "name": "ThreatException.Kind",
+      "package": "com.dac.threatdetector.core.error",
+      "layer": "errors",
+      "kind": "enum",
+      "role": "Choices used by ThreatException.",
+      "fields": [],
+      "methods": [],
+      "uses": []
+    },
+    {
+      "name": "UrlInspector",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "class",
+      "role": "Parses and normalizes URLs offline for heuristic inspection.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "record ParsedUrl(String scheme, String host, String username, String password, Integer port, String normalized)",
+          "what": "Parsed URL.",
+          "calls": []
+        },
+        {
+          "sig": "UrlInspector()",
+          "what": "Creates UrlInspector.",
+          "calls": []
+        },
+        {
+          "sig": "ParsedUrl parse(String raw)",
+          "what": "Extracts scheme, credentials, host, port, and normalized text without networking.",
+          "calls": [
+            "UrlInspector.parsePort",
+            "UrlInspector.normalizeHost",
+            "ThreatException.malformedUrl"
+          ]
+        },
+        {
+          "sig": "ThreatException malformed(String details)",
+          "what": "Malformed.",
+          "calls": []
+        },
+        {
+          "sig": "int schemeColon(String text)",
+          "what": "Scheme colon.",
+          "calls": []
+        },
+        {
+          "sig": "boolean validScheme(String scheme)",
+          "what": "Valid scheme.",
+          "calls": []
+        },
+        {
+          "sig": "boolean isAsciiAlpha(char c)",
+          "what": "Checks is ascii alpha.",
+          "calls": []
+        },
+        {
+          "sig": "boolean special(String scheme)",
+          "what": "Special.",
+          "calls": []
+        },
+        {
+          "sig": "normalizeHost(…)",
+          "what": "Lowercases hosts and converts international names to ASCII.",
+          "calls": [
+            "ThreatException.malformedUrl"
+          ]
+        },
+        {
+          "sig": "parsePort(…)",
+          "what": "Rejects malformed ports and values above 65535.",
+          "calls": []
+        },
+        {
+          "sig": "isDefaultPort(String scheme,int port)",
+          "what": "Checks whether a port matches the scheme default.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "ThreatException"
+      ]
+    },
+    {
+      "name": "UrlInspector.ParsedUrl",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "record",
+      "role": "Stores normalized URL parts used by heuristic rules.",
+      "fields": [
+        {
+          "name": "scheme",
+          "type": "String",
+          "what": "Stores the scheme value."
+        },
+        {
+          "name": "host",
+          "type": "String",
+          "what": "Stores the host value."
+        },
+        {
+          "name": "username",
+          "type": "String",
+          "what": "Stores the username value."
+        },
+        {
+          "name": "password",
+          "type": "String",
+          "what": "Stores the password value."
+        },
+        {
+          "name": "port",
+          "type": "Integer",
+          "what": "Stores the port value."
+        },
+        {
+          "name": "normalized",
+          "type": "String",
+          "what": "Stores the normalized value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "boolean hasUserInfo()",
+          "what": "Checks has user info.",
+          "calls": []
+        },
+        {
+          "sig": "int byteLength()",
+          "what": "Byte length.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    },
+    {
+      "name": "UrlRules",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "class",
+      "role": "Adds points for suspicious URL structure and host patterns.",
+      "fields": [
+        {
+          "name": "SHORTENER_HOSTS",
+          "type": "List<String>",
+          "what": "Lists exact shortener domains and their subdomains."
+        },
+        {
+          "name": "SUSPICIOUS_KEYWORDS",
+          "type": "List<String>",
+          "what": "Lists host keywords that each add suspicion points."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "UrlRules()",
+          "what": "Creates UrlRules.",
+          "calls": []
+        },
+        {
+          "sig": "List<RuleHit> evaluate(UrlInspector.ParsedUrl url)",
+          "what": "Adds weighted rule hits for URL warning signs.",
+          "calls": []
+        },
+        {
+          "sig": "boolean isShortenerHost(String host)",
+          "what": "Checks is shortener host.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "RuleHit",
+        "UrlInspector",
+        "UrlInspector.ParsedUrl"
+      ]
+    },
+    {
+      "name": "Validator",
+      "package": "com.dac.threatdetector.core.service",
+      "layer": "services",
+      "kind": "class",
+      "role": "Detects input types and enforces empty-input and UTF-8 size limits.",
+      "fields": [],
+      "methods": [
+        {
+          "sig": "Validator()",
+          "what": "Creates Validator.",
+          "calls": []
+        },
+        {
+          "sig": "InputType detectInputType(String raw)",
+          "what": "Classifies URL-like text as URL and all other text as message.",
+          "calls": []
+        },
+        {
+          "sig": "String validateInput(String raw, InputType inputType)",
+          "what": "Removes BOMs and whitespace, then enforces byte limits.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "InputType",
+        "ThreatException"
+      ]
+    },
+    {
+      "name": "Verdict",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "interface",
+      "role": "Separates assessed risk from NotVerified outcomes.",
+      "fields": [],
+      "methods": [],
+      "uses": [
+        "NotVerifiedReason",
+        "RiskLevel",
+        "RuleHit"
+      ]
+    },
+    {
+      "name": "Verdict.Assessed",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by Verdict.",
+      "fields": [
+        {
+          "name": "level",
+          "type": "RiskLevel",
+          "what": "Stores the level value."
+        },
+        {
+          "name": "score",
+          "type": "int",
+          "what": "Stores the score value."
+        },
+        {
+          "name": "hits",
+          "type": "List<RuleHit>",
+          "what": "Stores the hits value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "Assessed(record components)",
+          "what": "Validates or normalizes the supplied record components.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "RiskLevel",
+        "RuleHit"
+      ]
+    },
+    {
+      "name": "Verdict.NotVerified",
+      "package": "com.dac.threatdetector.core.model",
+      "layer": "model",
+      "kind": "record",
+      "role": "Immutable data used by Verdict.",
+      "fields": [
+        {
+          "name": "reason",
+          "type": "NotVerifiedReason",
+          "what": "Stores the reason value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "NotVerified(record components)",
+          "what": "Validates or normalizes the supplied record components.",
+          "calls": []
+        },
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "NotVerifiedReason"
+      ]
+    },
+    {
+      "name": "VerdictCache",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "class",
+      "role": "Caches validated verdicts with expiry and least-recently-used eviction.",
+      "fields": [
+        {
+          "name": "maxEntries",
+          "type": "int",
+          "what": "Caps stored verdicts at 1,024 in the engine."
+        },
+        {
+          "name": "ttlNanos",
+          "type": "long",
+          "what": "Expires entries after the configured lifetime."
+        },
+        {
+          "name": "entries",
+          "type": "LinkedHashMap<String,Entry>",
+          "what": "Stores entries in access order for LRU eviction."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "record Entry(Verdict verdict, long expiresAt)",
+          "what": "Entry.",
+          "calls": []
+        },
+        {
+          "sig": "get(String key)",
+          "what": "Returns a fresh cached verdict or null.",
+          "calls": []
+        },
+        {
+          "sig": "put(String key,Verdict verdict)",
+          "what": "Stores a verdict and evicts expired or old entries.",
+          "calls": []
+        },
+        {
+          "sig": "clear()",
+          "what": "Removes every cached verdict.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "Verdict"
+      ]
+    },
+    {
+      "name": "VerdictCache.Entry",
+      "package": "com.dac.threatdetector.core.engine",
+      "layer": "engine",
+      "kind": "record",
+      "role": "Stores a cached verdict and its expiration time.",
+      "fields": [
+        {
+          "name": "verdict",
+          "type": "Verdict",
+          "what": "Stores the verdict value."
+        },
+        {
+          "name": "expiresAt",
+          "type": "long",
+          "what": "Stores the expires at value."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "plus simple getters",
+          "what": "Includes generated accessors for the record fields.",
+          "calls": []
+        }
+      ],
+      "uses": [
+        "Verdict"
+      ]
+    },
+    {
+      "name": "WebHost",
+      "package": "com.dac.threatdetector.app",
+      "layer": "bridge",
+      "kind": "class",
+      "role": "Serves frontend files from a loopback HTTP server.",
+      "fields": [
+        {
+          "name": "server",
+          "type": "HttpServer",
+          "what": "Serves loopback requests on virtual threads."
+        },
+        {
+          "name": "root",
+          "type": "Path",
+          "what": "Points to the extracted frontend directory."
+        },
+        {
+          "name": "port",
+          "type": "int",
+          "what": "Stores the preferred or fallback listening port."
+        }
+      ],
+      "methods": [
+        {
+          "sig": "WebHost(HttpServer server, Path root, int port)",
+          "what": "Creates WebHost.",
+          "calls": []
+        },
+        {
+          "sig": "WebHost start()",
+          "what": "Extracts frontend resources and starts the loopback server.",
+          "calls": [
+            "WebHost.extractWeb",
+            "WebHost.handle"
+          ]
+        },
+        {
+          "sig": "String baseUrl()",
+          "what": "Base URL.",
+          "calls": []
+        },
+        {
+          "sig": "void handle(HttpExchange exchange)",
+          "what": "Resolves safe local paths and serves frontend bytes.",
+          "calls": [
+            "WebHost.send",
+            "WebHost.mimeType"
+          ]
+        },
+        {
+          "sig": "extractWeb(…)",
+          "what": "Refreshes frontend files from resources or the application jar.",
+          "calls": []
+        }
+      ],
+      "uses": []
+    }
+  ],
+  "builtins": [
+    {
+      "lib": "java.util.concurrent",
+      "fn": "Executors.newVirtualThreadPerTaskExecutor",
+      "where": [
+        "Bridge.Bridge",
+        "Engine.runBatch",
+        "WebHost.start"
+      ],
+      "what": "Creates a lightweight virtual thread for each submitted task."
+    },
+    {
+      "lib": "java.util.concurrent",
+      "fn": "ExecutorCompletionService.submit/take",
+      "where": [
+        "Engine.runBatch"
+      ],
+      "what": "Submits row tasks and receives them in completion order."
+    },
+    {
+      "lib": "java.util.concurrent",
+      "fn": "Semaphore.acquire/release",
+      "where": [
+        "Engine.runBatch"
+      ],
+      "what": "Limits active rows to the requested concurrency."
+    },
+    {
+      "lib": "java.util.concurrent",
+      "fn": "Future.cancel(false)",
+      "where": [
+        "Engine.runBatch"
+      ],
+      "what": "Removes unfinished tasks without interrupting running rows."
+    },
+    {
+      "lib": "java.util.concurrent",
+      "fn": "ConcurrentHashMap.newKeySet",
+      "where": [
+        "Bridge.Bridge"
+      ],
+      "what": "Tracks JavaScript event subscriptions across threads."
+    },
+    {
+      "lib": "java.util.concurrent",
+      "fn": "AtomicBoolean.get/set",
+      "where": [
+        "CancellationToken.cancel",
+        "CancellationToken.isCancelled"
+      ],
+      "what": "Publishes cancellation and page readiness safely."
+    },
+    {
+      "lib": "java.util.concurrent",
+      "fn": "ReentrantLock.lock/unlock",
+      "where": [
+        "AiService.overview",
+        "AiService.saveSettings"
+      ],
+      "what": "Protects AI state and serializes provider calls."
+    },
+    {
+      "lib": "java.net.http",
+      "fn": "HttpClient.newBuilder/send",
+      "where": [
+        "AiTransport.JdkHttpTransport"
+      ],
+      "what": "Configures redirects and sends blocking provider requests."
+    },
+    {
+      "lib": "java.net.http",
+      "fn": "HttpRequest.newBuilder/timeout",
+      "where": [
+        "AiTransport.JdkHttpTransport.request"
+      ],
+      "what": "Builds requests and enforces each attempt deadline."
+    },
+    {
+      "lib": "java.net.http",
+      "fn": "HttpRequest.BodyPublishers.ofString",
+      "where": [
+        "AiTransport.JdkHttpTransport.request"
+      ],
+      "what": "Encodes the provider JSON request body."
+    },
+    {
+      "lib": "java.net.http",
+      "fn": "HttpResponse.BodyHandlers.ofString",
+      "where": [
+        "AiTransport.JdkHttpTransport.request"
+      ],
+      "what": "Reads the provider response body as text."
+    },
+    {
+      "lib": "java.net",
+      "fn": "URI.create",
+      "where": [
+        "AiTransport.JdkHttpTransport.request"
+      ],
+      "what": "Parses the configured provider endpoint."
+    },
+    {
+      "lib": "java.net",
+      "fn": "IDN.toASCII",
+      "where": [
+        "UrlInspector.normalizeHost"
+      ],
+      "what": "Converts international domain names for host inspection."
+    },
+    {
+      "lib": "java.net",
+      "fn": "InetSocketAddress",
+      "where": [
+        "WebHost.start"
+      ],
+      "what": "Binds the frontend server to loopback only."
+    },
+    {
+      "lib": "java.net",
+      "fn": "URLDecoder.decode",
+      "where": [
+        "WebHost.handle"
+      ],
+      "what": "Decodes request paths before safe file resolution."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.readString",
+      "where": [
+        "AiConfig.Config.load",
+        "CsvParser.parseCsvFile"
+      ],
+      "what": "Reads settings and CSV files as UTF-8 text."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.write",
+      "where": [
+        "AiConfig.Config.save"
+      ],
+      "what": "Persists provider settings and keys locally."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.createDirectories",
+      "where": [
+        "AiConfig.Config.save",
+        "WebHost.extractWeb"
+      ],
+      "what": "Creates configuration and frontend parent directories."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.exists/size",
+      "where": [
+        "CsvParser.parseCsvFile"
+      ],
+      "what": "Checks CSV presence and enforces the one-megabyte limit."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.readAllBytes",
+      "where": [
+        "WebHost.handle"
+      ],
+      "what": "Reads a requested frontend file for its HTTP response."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.walk",
+      "where": [
+        "WebHost.deleteTree",
+        "WebHost.copyTree"
+      ],
+      "what": "Traverses extracted frontend directories safely."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Files.copy",
+      "where": [
+        "WebHost.copyTree",
+        "WebHost.copyJarTree"
+      ],
+      "what": "Copies frontend resources into the writable web directory."
+    },
+    {
+      "lib": "java.nio.file",
+      "fn": "Path.resolve/normalize",
+      "where": [
+        "WebHost.handle"
+      ],
+      "what": "Resolves request paths and blocks escapes from the web root."
+    },
+    {
+      "lib": "java.util.regex",
+      "fn": "String.split",
+      "where": [
+        "CsvParser.headerDialect",
+        "UrlRules.evaluate"
+      ],
+      "what": "Splits CSV headers and hostname labels with regular expressions."
+    },
+    {
+      "lib": "Jackson",
+      "fn": "ObjectMapper.readTree",
+      "where": [
+        "Bridge.call",
+        "AiConfig.Config.load",
+        "AiParser.parseOverview"
+      ],
+      "what": "Parses JSON commands, settings, and provider replies."
+    },
+    {
+      "lib": "Jackson",
+      "fn": "ObjectMapper.writeValueAsString",
+      "where": [
+        "Bridge.emit",
+        "AiTransport.JdkHttpTransport.request"
+      ],
+      "what": "Serializes events, replies, and provider request bodies."
+    },
+    {
+      "lib": "Jackson",
+      "fn": "ObjectMapper.writeValueAsBytes",
+      "where": [
+        "AiConfig.Config.toPrettyBytes"
+      ],
+      "what": "Serializes normalized AI settings for disk storage."
+    },
+    {
+      "lib": "Jackson",
+      "fn": "JsonNode.path/get/asText",
+      "where": [
+        "Bridge.call",
+        "AiPrompt.buildItemPrompt"
+      ],
+      "what": "Reads optional and required JSON fields defensively."
+    },
+    {
+      "lib": "Jackson",
+      "fn": "ObjectNode/ArrayNode",
+      "where": [
+        "AiProviders.chatBody"
+      ],
+      "what": "Builds provider-specific request JSON."
+    },
+    {
+      "lib": "Commons CSV",
+      "fn": "CSVParser.parse",
+      "where": [
+        "CsvParser.readRecord"
+      ],
+      "what": "Parses quoted CSV fields using the default format."
+    },
+    {
+      "lib": "Commons CSV",
+      "fn": "CSVParser.getRecords",
+      "where": [
+        "CsvParser.readRecord"
+      ],
+      "what": "Returns parsed records for one input line."
+    },
+    {
+      "lib": "Commons CSV",
+      "fn": "CSVRecord.get",
+      "where": [
+        "CsvParser.readRecord"
+      ],
+      "what": "Reads each parsed field by column index."
+    },
+    {
+      "lib": "JDK HTTP server",
+      "fn": "HttpServer.create/createContext/start",
+      "where": [
+        "WebHost.start"
+      ],
+      "what": "Starts the loopback frontend server and request handler."
+    },
+    {
+      "lib": "JavaFX",
+      "fn": "Application.launch",
+      "where": [
+        "Launcher.main"
+      ],
+      "what": "Starts the JavaFX application path."
+    },
+    {
+      "lib": "JavaFX",
+      "fn": "Platform.runLater",
+      "where": [
+        "FxBridgeHost.runOnUiThread"
+      ],
+      "what": "Schedules delivery and file picking on the FX thread."
+    },
+    {
+      "lib": "JavaFX",
+      "fn": "JSObject.call/setMember",
+      "where": [
+        "FxBridgeHost.deliver",
+        "App.onPageReady"
+      ],
+      "what": "Connects Java objects and JSON messages to JavaScript."
+    },
+    {
+      "lib": "JavaFX",
+      "fn": "WebEngine.load/executeScript",
+      "where": [
+        "App.start",
+        "App.onPageReady"
+      ],
+      "what": "Loads frontend pages and runs harness scripts."
+    },
+    {
+      "lib": "JCEF / Swing",
+      "fn": "SwingUtilities.invokeLater",
+      "where": [
+        "JcefBridgeHost.runOnUiThread",
+        "JcefApp.start"
+      ],
+      "what": "Schedules Chromium UI work on the Swing event thread."
+    },
+    {
+      "lib": "JCEF / Swing",
+      "fn": "CefMessageRouter.create",
+      "where": [
+        "JcefApp.showWindow"
+      ],
+      "what": "Routes page queries into the shared bridge."
+    },
+    {
+      "lib": "JCEF / Swing",
+      "fn": "CefBrowser.executeJavaScript",
+      "where": [
+        "JcefBridgeHost.deliver",
+        "JcefApp.showWindow"
+      ],
+      "what": "Delivers messages and installs browser-side guards."
+    }
+  ],
+  "flows": {
+    "single": [
+      {
+        "n": 1,
+        "who": "Bridge.call",
+        "what": "Parses analyze_item and routes it to the single-item handler."
+      },
+      {
+        "n": 2,
+        "who": "Bridge.analyzeItem",
+        "what": "Starts virtual-thread work and builds the analysis request."
+      },
+      {
+        "n": 3,
+        "who": "Engine.analyzeItem",
+        "what": "Detects the type and validates the trimmed UTF-8 input."
+      },
+      {
+        "n": 4,
+        "who": "VerdictCache.get",
+        "what": "Returns a fresh cached verdict when this input was scanned before."
+      },
+      {
+        "n": 5,
+        "who": "UrlInspector.parse",
+        "what": "Extracts normalized URL parts without making network requests."
+      },
+      {
+        "n": 6,
+        "who": "UrlRules.evaluate",
+        "what": "Creates weighted rule hits for suspicious URL features."
+      },
+      {
+        "n": 7,
+        "who": "Scorer.scoreHits",
+        "what": "Sums points and produces an assessed verdict and display score."
+      },
+      {
+        "n": 8,
+        "who": "ItemResult.toIpcShape",
+        "what": "Converts the verdict into the JavaScript result payload."
+      },
+      {
+        "n": 9,
+        "who": "Bridge.resolve",
+        "what": "Queues the reply and delivers it through the active host."
+      }
+    ],
+    "batch": [
+      {
+        "n": 1,
+        "who": "Bridge.call",
+        "what": "Routes analyze_csv or analyze_csv_content to its handler."
+      },
+      {
+        "n": 2,
+        "who": "CsvParser.parseCsvText",
+        "what": "Parses bounded CSV content and preserves typed bad-row results."
+      },
+      {
+        "n": 3,
+        "who": "Bridge.startBatch",
+        "what": "Registers cancellation and replies with the batch ID before events."
+      },
+      {
+        "n": 4,
+        "who": "Engine.runBatch",
+        "what": "Creates virtual-thread tasks and limits active rows with a semaphore."
+      },
+      {
+        "n": 5,
+        "who": "EventSink.onItemStart",
+        "what": "Signals each row after it acquires a worker permit."
+      },
+      {
+        "n": 6,
+        "who": "Engine.analyzeItem",
+        "what": "Validates and scores each row independently."
+      },
+      {
+        "n": 7,
+        "who": "EventSink.onItemDone",
+        "what": "Emits each result as workers complete."
+      },
+      {
+        "n": 8,
+        "who": "EventSink.onProgress",
+        "what": "Emits progress at most every forty milliseconds."
+      },
+      {
+        "n": 9,
+        "who": "Bridge.cancelBatch",
+        "what": "Sets the token; unstarted rows stop and active rows return NotVerified."
+      },
+      {
+        "n": 10,
+        "who": "EventSink.onBatchDone",
+        "what": "Emits final results, then the bridge removes the batch token."
+      }
+    ]
+  },
+  "concurrency": [
+    "Bridge defaults to eight active rows and caps the requested limit at 32.",
+    "Each row has a virtual thread, but semaphore permits bound concurrent analysis.",
+    "The engine caller aggregates results; workers do not update shared counters.",
+    "One failed row becomes ExecutionPanicked NotVerified, while remaining rows continue.",
+    "Cancellation is cooperative; unstarted rows are skipped and running rows return BatchCancelled.",
+    "AI provider calls use callLock for spacing and stateLock for shared settings and counters."
+  ]
+}

@@ -8,15 +8,29 @@ Living project memory for the Java/JavaFX port. Newest entries first.
 - Product UI copied from `DAC_Tauri\src` into `app\src\main\resources\web`.
 - Desktop shortcut `Threat Detector (Java).lnk` launches
   `dist\ThreatDetector.jar` and logs `READY page loaded`.
-- Core suite: **31 tests in 9 suites, 0 failures**.
+- Core suite: **56 tests in 13 suites, 0 failures** (full reactor, Java 22.0.2).
 - Differential parity: **562/562 inputs** match Rust IPC output on 15 fields.
 - Smoke: `ok=true`, `backend=tauri`, 10 rows, 2 Low / 2 Medium / 4 High /
   2 NotVerified.
 - Compatibility: WebKit 617.1; localStorage works; shade-picker `aspect-ratio`
   gap fixed inside the shim. The compat audit now fails the gate if
   localStorage is unavailable.
+- Sprint 02 live per-item progress: `analysis:item-start` now drives neutral
+  "Analyzing" rows that resolve in place; leftover rows settle as NotVerified.
 
 ## Phase log
+
+### Phase 3 - Sprint 01/02 completion (2026-12-04)
+
+- Closed the only missing Sprint 02 item: real-time per-item batch progress.
+  The page subscribes to `analysis:item-start`, creates neutral pending rows,
+  resolves them on `item-done`, coalesces paints, preserves virtual-list scroll,
+  and settles leftovers as `NotVerified`.
+- `Bridge.ItemStartEvent` now carries `batchId`; shutdown-time bridge submits
+  reject quietly instead of logging `RejectedExecutionException`.
+- Full gate: 56 tests / 13 suites / 0 failures; `run-checks.bat` exit 0,
+  `CHECKS PASSED`, smoke 10 rows, compat PASS. Final course report remains
+  deferred by user request. Details: `SPRINT01_02_IMPLEMENTATION.md`.
 
 ### Phase 0 - scaffold and front-end copy
 

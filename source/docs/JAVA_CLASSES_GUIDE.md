@@ -242,7 +242,7 @@ Events look like:
 | Event | Payload | Meaning |
 | --- | --- | --- |
 | `analysis:item-start` | `{id,input}` | An item has begun |
-| `analysis:item-done` | `{input,result}` | One result is ready |
+| `analysis:item-done` | `{batchId,input,result}` | One result is ready |
 | `analysis:progress` | `{batchId,done,total,pct}` | Snapshot of batch progress |
 | `analysis:batch-done` | `{batchId,count,results}` | The batch is finished; `results` is the full list |
 

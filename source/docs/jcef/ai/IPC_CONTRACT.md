@@ -90,14 +90,16 @@ not an error.
 
 | Event | Payload |
 |---|---|
-| `analysis:item-start` | `{ "id": "1", "input": "..." }` |
-| `analysis:item-done` | `{ "input": "...", "result": IpcAnalysisResult }` |
+| `analysis:item-start` | `{ "batchId": "...", "id": "1", "input": "..." }` |
+| `analysis:item-done` | `{ "batchId": "...", "input": "...", "result": IpcAnalysisResult }` |
 | `analysis:progress` | `{ "batchId": "...", "done": 3, "total": 10, "pct": 30 }` |
 | `analysis:batch-done` | `{ "batchId": "...", "count": 10, "results": [IpcAnalysisResult...] }` |
 
 Ordering guarantees:
 
 - One `item-start` and one `item-done` per started item; start precedes done.
+- Both item events carry the batch's `batchId`, so the page can drop events that
+  belong to an older or already-cleared batch.
 - Progress is throttled to at most one event per 40 ms. A complete batch always
   emits a final event with `done == total`. A cancelled batch may end without a
   final progress event; `batch-done` is authoritative and its `count` equals the

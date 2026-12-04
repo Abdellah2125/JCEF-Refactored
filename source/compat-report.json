@@ -1,6 +1,6 @@
 {
-  "timestamp" : 1795283445474,
-  "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemDark",
+  "timestamp" : 1796381095409,
+  "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemLight",
   "ok" : true,
   "checks" : {
     "css-color-mix" : true,
@@ -24,7 +24,7 @@
   "localStorage" : true,
   "frameTiming" : {
     "frames" : 59,
-    "avgMs" : 30.440677966101696,
-    "maxMs" : 526
+    "avgMs" : 29.76271186440678,
+    "maxMs" : 247
   }
 }

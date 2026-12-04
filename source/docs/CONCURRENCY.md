@@ -67,3 +67,40 @@ CSV File
 - If a single CSV row contains invalid characters, an unknown type, or a malformed URL, that item independently yields `Verdict::NotVerified`.
 - If an item task panics, the panic is caught **inside the task** with `std::panic::catch_unwind` and converted into `Verdict::NotVerified { reason: ExecutionPanicked }` for that item only. The task never unwinds through the runtime, the channel still closes normally, and the batch continues.
 - **An individual row failure NEVER terminates or invalidates the batch.**
+
+---
+
+## 4. Java/JCEF implementation (current)
+
+The shipped Java port keeps the same shape with standard JDK primitives:
+
+- **Worker pool:** `Executors.newVirtualThreadPerTaskExecutor()` submits one
+  virtual thread per item; a fair `Semaphore(concurrencyLimit)` bounds how many
+  may analyze at once, so the pool can be large without exhausting OS threads.
+- **Ordered completion:** `ExecutorCompletionService<ItemResult>` lets a single
+  consumer thread take finished items as they land. Only that consumer updates
+  `doneCount` and emits progress, so batch counters need no lock.
+- **Cancellation:** `CancellationToken` (an `AtomicBoolean`) is checked before
+  submission, after the semaphore permit, after the optional demo delay, and
+  while producing results. Started-but-cancelled items become
+  `NotVerified(BatchCancelled)`; never-started items are not reported.
+- **Failure isolation:** a throwing analyzer is caught per item and becomes
+  `NotVerified(ExecutionPanicked)`; the batch continues.
+- **Progress coalescing:** `Engine` throttles progress snapshots (~40 ms), and
+  `Bridge` keeps an ordered outbox with coalescing keys. Progress and
+  `item-start` entries may be coalesced/dropped under extreme backlog; replies
+  and `item-done` results are never dropped.
+- **Per-item UI stream:** `Bridge.Sink` emits `analysis:item-start` after the
+  semaphore is acquired and `analysis:item-done` per result; both carry the
+  batch's `batchId` so stale events can be rejected. The dashboard subscribes to
+  both, creates a neutral **Analyzing** row on start (queued rows say
+  **Waiting** in the local mock path), resolves the same row on done, and merges
+  all row/tally changes into one `requestAnimationFrame` paint. A leftover
+  pending row at close becomes `NotVerified`, never Low/Safe.
+- **Long lists:** the windowed list reuses row nodes and now updates visible
+  rows in place, preserving scroll while results stream in.
+
+Evidence: `EngineConcurrencyTest` (concurrency cap, failure isolation, start
+before done, batch-done last), `mvn -q clean verify` (56 tests / 13 suites), and
+`run-checks.bat` (`CHECKS PASSED`). Full change log:
+`SPRINT01_02_IMPLEMENTATION.md`.

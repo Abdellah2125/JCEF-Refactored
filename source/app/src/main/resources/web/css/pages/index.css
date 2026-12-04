@@ -1860,3 +1860,71 @@ html[data-motion="reduced"] .ai-dot {
     border-color: var(--accent);
     color: var(--text);
 }
+
+/* Pending batch row: real-time per-item progress before verdict arrives.
+   Uses neutral styling and never maps to Low/Safe. */
+.batch-row[data-risk="pending"] {
+    --risk-rgb: var(--risk-unverified-rgb);
+    --risk-color: var(--text-muted);
+}
+
+.batch-row.is-pending .risk-label[data-risk="pending"] {
+    color: var(--text-muted);
+}
+
+.batch-row.is-pending .batch-row-sub {
+    color: var(--text-muted);
+}
+
+.batch-row-pending {
+    width: 2.9em;
+    height: 2.9em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+}
+
+.batch-pending-ring {
+    width: 2.9em;
+    height: 2.9em;
+}
+
+.batch-pending-ring .pending-track {
+    stroke: color-mix(in srgb, var(--text-muted) 22%, transparent);
+    stroke-width: 2.2;
+}
+
+.batch-pending-ring .pending-arc {
+    stroke: color-mix(in srgb, var(--accent) 75%, var(--text-muted));
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-dasharray: 44 100;
+    transform-origin: 12px 12px;
+    animation: batch-pending-spin 900ms linear infinite;
+}
+
+@keyframes batch-pending-spin {
+    from { transform: rotate(-90deg); }
+    to { transform: rotate(270deg); }
+}
+
+html[data-motion="reduced"] .batch-pending-ring .pending-arc,
+[data-motion="reduced"] .batch-pending-ring .pending-arc {
+    animation: none;
+    stroke-dasharray: 22 100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .batch-pending-ring .pending-arc {
+        animation: none;
+        stroke-dasharray: 22 100;
+    }
+}
+
+/* A pending row has no detail card yet. `hidden` alone loses to the
+   .batch-row-open display rule, so make the state explicit. */
+.batch-row.is-pending .batch-row-open,
+.batch-row-open[hidden] {
+    display: none;
+}

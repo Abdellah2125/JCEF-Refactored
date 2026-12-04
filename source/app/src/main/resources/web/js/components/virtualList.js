@@ -58,13 +58,13 @@
 
     function schedule(fn) { window.requestAnimationFrame(fn); }
 
-    function render(force, animate) {
+    function render(force, animate, scrollOverride) {
       if (!root) return;
       var total = items.length;
       if (!enabled) return;
       if (!measured) readGap();
 
-      var keep = root.scrollTop;
+      var keep = (typeof scrollOverride === 'number') ? scrollOverride : root.scrollTop;
       var view = root.clientHeight || 0;
       var h = stride();
       var firstVisible = Math.floor(keep / h);
@@ -106,8 +106,11 @@
 
       /* ensure a node exists for every index in [start,end) */
       for (var i = start; i < end; i++) {
-        if (!rendered[i]) {
-          var node = pool.length ? pool.pop() : null;
+        var node = rendered[i];
+        if (node) {
+          if (updateRow) updateRow(node, i);
+        } else {
+          node = pool.length ? pool.pop() : null;
           if (node) {
             if (updateRow) updateRow(node, i);
           } else {
@@ -182,7 +185,9 @@
       schedule(function () { scrollQueued = false; render(false, false); });
     }
 
-    function setItems(list) {
+    function setItems(list, opts) {
+      var keepScroll = !!(opts && opts.keepScroll);
+      var scroll = keepScroll && root ? root.scrollTop : 0;
       items = list || [];
       enabled = items.length > threshold;
       winStart = -1;
@@ -196,12 +201,17 @@
         delete rendered[k];
       }
       if (!root) return;
-      root.scrollTop = 0;
-      root.style.removeProperty("padding-top"); /* legacy spacer from older builds */
-      topSpacer = null;
+      if (!keepScroll) {
+        root.scrollTop = 0;
+        root.style.removeProperty("padding-top"); /* legacy spacer from older builds */
+        topSpacer = null;
+      }
       root.textContent = "";
       pool = [];
-      if (enabled) { readGap(); render(true, true); }
+      if (enabled) { readGap(); render(true, !keepScroll, keepScroll ? scroll : undefined); }
+      /* A live batch update must not yank the user back to the top: restore the
+         scroll offset after the rebuilt window has its full scroll height. */
+      if (keepScroll) root.scrollTop = scroll;
     }
 
     function refresh() { if (enabled) render(true, false); }

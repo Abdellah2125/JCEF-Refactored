@@ -22,12 +22,12 @@ Never edit, move or delete anything inside them.
 5. Keep capabilities/CSP minimal. The WebView reaches Java only through
    `window.__tdJavaBridge`; there is no shell or filesystem bridge.
 6. The copied front-end changes only through `js/core/java-shim.js` and its four
-   `<script>` tags. Record any such change in `docs/ai/FRONTEND_CHANGES.md`.
+   `<script>` tags. Record any such change in `docs/jcef/ai/FRONTEND_CHANGES.md`.
 
 ## Build and verify
 
 ```bat
-mvn -q clean verify        :: 31 tests
+mvn -q clean verify        :: 56 tests (see docs/jcef/ai/TEST_MATRIX.md)
 run-checks.bat             :: tests + smoke + compat audit
 build-release.bat          :: dist\ThreatDetector.jar
 ```
@@ -56,4 +56,4 @@ build-release.bat          :: dist\ThreatDetector.jar
 ## Current status
 
 Complete and verified: G1-G5 pass, shortcut launches the released jar and logs
-`READY page loaded`. See `docs/ai/HANDOFF.md` before changing anything.
+`READY page loaded`. See `docs/jcef/ai/HANDOFF.md` before changing anything.

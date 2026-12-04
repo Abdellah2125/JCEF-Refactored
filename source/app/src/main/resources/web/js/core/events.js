@@ -6,8 +6,10 @@
   window.TD = window.TD || {};
   var listeners = Object.create(null);
   /* JavaFX shim: tell Java how many page listeners an event has, so unused
-     events (analysis:item-start) are never serialized or delivered. Inert in a
-     normal browser: the shim is absent and this is a no-op. */
+     events (any name without a subscriber) are never serialized or delivered.
+     analysis:item-start now has a listener in the batch page, so per-item
+     progress rows are delivered while a batch is running. Inert in a normal
+     browser: the shim is absent and this is a no-op. */
   function reportDemand(name) {
     var shim = window.__tdShim;
     if (shim && typeof shim.demand === "function") {

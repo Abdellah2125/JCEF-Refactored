@@ -1,8 +1,8 @@
 {
   "ok" : true,
-  "timestamp" : 1795283435631,
-  "durationMs" : 7124,
-  "dataset" : "C:\\Users\\ASUS Vivo\\AppData\\Roaming\\ThreatDetector\\testdata\\project_test_dataset.csv",
+  "timestamp" : 1796381087886,
+  "durationMs" : 5731,
+  "dataset" : "C:\\Users\\mhmdb\\AppData\\Roaming\\ThreatDetector\\testdata\\project_test_dataset.csv",
   "backend" : "tauri",
   "count" : 10,
   "levels" : {
@@ -11,23 +11,23 @@
     "High" : 4,
     "NotVerified" : 2
   },
-  "batchId" : "batch-1795283434485",
+  "batchId" : "batch-1796381086951",
   "error" : "",
-  "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemDark",
+  "userAgent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/617.1 (KHTML, like Gecko) JavaFX/22 Safari/617.1 ThreatDetectorJavaFX TDSystemLight",
   "window" : {
-    "x" : 64.0,
-    "y" : 34.66666793823242,
-    "width" : 1152.0,
-    "height" : 620.6666870117188,
+    "x" : 128.0,
+    "y" : 40.79999923706055,
+    "width" : 1280.0,
+    "height" : 734.4000244140625,
     "insideVisualBounds" : true,
     "visualBounds" : {
-      "minX" : 0.0,
+      "height" : 816.0,
+      "width" : 1536.0,
       "minY" : 0.0,
-      "width" : 1280.0,
-      "height" : 689.0
+      "minX" : 0.0
     },
-    "outputScaleX" : 1.5,
-    "outputScaleY" : 1.5,
+    "outputScaleX" : 1.25,
+    "outputScaleY" : 1.25,
     "screens" : 1,
     "fullScreen" : false,
     "maximized" : false,
@@ -45,7 +45,7 @@
       "bodyBg" : "rgb(0, 0, 0)",
       "bodyLuminance" : 0,
       "cardBg" : "rgb(14, 18, 13)",
-      "matchMediaDark" : true,
+      "matchMediaDark" : false,
       "errors" : [ ]
     },
     "light" : {
@@ -55,11 +55,11 @@
       "bodyBg" : "rgb(244, 247, 245)",
       "bodyLuminance" : 0.9234719742451463,
       "cardBg" : "rgb(255, 255, 255)",
-      "matchMediaDark" : true,
+      "matchMediaDark" : false,
       "errors" : [ ]
     }
   },
-  "screenshot" : "C:\\Users\\ASUS Vivo\\Desktop\\JCEF Refactored\\source\\screenshot-index.png",
+  "screenshot" : "C:\\Users\\mhmdb\\Desktop\\JCEF Refactored\\source\\screenshot-index.png",
   "results" : [ {
     "id" : "3",
     "inputType" : "url",
@@ -87,8 +87,25 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 16,
-    "ts" : 1795283434585
+    "durationMs" : 20,
+    "ts" : 1796381087092
+  }, {
+    "id" : "1",
+    "inputType" : "url",
+    "input" : "https://www.example.edu/courses/cs302",
+    "riskLevel" : "Low",
+    "risk" : "low",
+    "state" : "SAFE",
+    "score" : 12,
+    "status" : "verified",
+    "category" : "Legitimate URL",
+    "details" : "Valid protocol and standard structure; clean inspection.",
+    "reasons" : [ "No suspicious heuristic patterns detected." ],
+    "triggeredRules" : [ ],
+    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
+    "error" : null,
+    "durationMs" : 22,
+    "ts" : 1796381087230
   }, {
     "id" : "2",
     "inputType" : "url",
@@ -112,8 +129,8 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 16,
-    "ts" : 1795283434713
+    "durationMs" : 25,
+    "ts" : 1796381087234
   }, {
     "id" : "4",
     "inputType" : "url",
@@ -141,8 +158,8 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 16,
-    "ts" : 1795283434714
+    "durationMs" : 27,
+    "ts" : 1796381087234
   }, {
     "id" : "5",
     "inputType" : "url",
@@ -163,24 +180,7 @@
     "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
     "error" : null,
     "durationMs" : 0,
-    "ts" : 1795283434715
-  }, {
-    "id" : "1",
-    "inputType" : "url",
-    "input" : "https://www.example.edu/courses/cs302",
-    "riskLevel" : "Low",
-    "risk" : "low",
-    "state" : "SAFE",
-    "score" : 12,
-    "status" : "verified",
-    "category" : "Legitimate URL",
-    "details" : "Valid protocol and standard structure; clean inspection.",
-    "reasons" : [ "No suspicious heuristic patterns detected." ],
-    "triggeredRules" : [ ],
-    "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
-    "error" : null,
-    "durationMs" : 17,
-    "ts" : 1795283434716
+    "ts" : 1796381087234
   }, {
     "id" : "6",
     "inputType" : "message",
@@ -200,73 +200,8 @@
     } ],
     "recommendation" : "Standard precautions apply. No immediate risk indicators found.",
     "error" : null,
-    "durationMs" : 3,
-    "ts" : 1795283434720
-  }, {
-    "id" : "8",
-    "inputType" : "message",
-    "input" : "Please review your weekly account digest and notification settings.",
-    "riskLevel" : "Medium",
-    "risk" : "medium",
-    "state" : "THREAT",
-    "score" : 30,
-    "status" : "verified",
-    "category" : "Medium Risk Suspicious Pattern",
-    "details" : "Vague or unsolicited action request; Message references user account or security credentials",
-    "reasons" : [ "Vague or unsolicited action request", "Message references user account or security credentials" ],
-    "triggeredRules" : [ {
-      "id" : "action_request",
-      "description" : "Vague or unsolicited action request",
-      "points" : 1
-    }, {
-      "id" : "account_reference",
-      "description" : "Message references user account or security credentials",
-      "points" : 1
-    } ],
-    "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
-    "error" : null,
-    "durationMs" : 3,
-    "ts" : 1795283434721
-  }, {
-    "id" : "9",
-    "inputType" : "url",
-    "input" : "ht!tp://invalid_url_format.com/test",
-    "riskLevel" : "NotVerified",
-    "risk" : "unverified",
-    "state" : "NOT_VERIFIED",
-    "score" : null,
-    "status" : "not_verified",
-    "category" : "Not Verified",
-    "details" : "Malformed URL format: relative URL without a base",
-    "reasons" : [ "Malformed URL format: relative URL without a base" ],
-    "triggeredRules" : [ ],
-    "recommendation" : "Unable to complete inspection safely. Treat as untrusted and do not proceed.",
-    "error" : {
-      "kind" : "MalformedUrl(\"relative URL without a base\")",
-      "message" : "Malformed URL format: relative URL without a base"
-    },
-    "durationMs" : 3,
-    "ts" : 1795283434721
-  }, {
-    "id" : "10",
-    "inputType" : "message",
-    "input" : "",
-    "riskLevel" : "NotVerified",
-    "risk" : "unverified",
-    "state" : "NOT_VERIFIED",
-    "score" : null,
-    "status" : "not_verified",
-    "category" : "Not Verified",
-    "details" : "Input is empty",
-    "reasons" : [ "Input is empty" ],
-    "triggeredRules" : [ ],
-    "recommendation" : "Unable to complete inspection safely. Treat as untrusted and do not proceed.",
-    "error" : {
-      "kind" : "EmptyInput",
-      "message" : "Input is empty"
-    },
-    "durationMs" : 0,
-    "ts" : 1795283434722
+    "durationMs" : 7,
+    "ts" : 1796381087234
   }, {
     "id" : "7",
     "inputType" : "message",
@@ -302,7 +237,72 @@
     } ],
     "recommendation" : "Do not open, click, or interact with this content. Severe risk indicators identified.",
     "error" : null,
-    "durationMs" : 4,
-    "ts" : 1795283434722
+    "durationMs" : 5,
+    "ts" : 1796381087237
+  }, {
+    "id" : "8",
+    "inputType" : "message",
+    "input" : "Please review your weekly account digest and notification settings.",
+    "riskLevel" : "Medium",
+    "risk" : "medium",
+    "state" : "THREAT",
+    "score" : 30,
+    "status" : "verified",
+    "category" : "Medium Risk Suspicious Pattern",
+    "details" : "Vague or unsolicited action request; Message references user account or security credentials",
+    "reasons" : [ "Vague or unsolicited action request", "Message references user account or security credentials" ],
+    "triggeredRules" : [ {
+      "id" : "action_request",
+      "description" : "Vague or unsolicited action request",
+      "points" : 1
+    }, {
+      "id" : "account_reference",
+      "description" : "Message references user account or security credentials",
+      "points" : 1
+    } ],
+    "recommendation" : "Exercise caution. Verify source before proceeding or sharing credentials.",
+    "error" : null,
+    "durationMs" : 5,
+    "ts" : 1796381087237
+  }, {
+    "id" : "10",
+    "inputType" : "message",
+    "input" : "",
+    "riskLevel" : "NotVerified",
+    "risk" : "unverified",
+    "state" : "NOT_VERIFIED",
+    "score" : null,
+    "status" : "not_verified",
+    "category" : "Not Verified",
+    "details" : "Input is empty",
+    "reasons" : [ "Input is empty" ],
+    "triggeredRules" : [ ],
+    "recommendation" : "Unable to complete inspection safely. Treat as untrusted and do not proceed.",
+    "error" : {
+      "kind" : "EmptyInput",
+      "message" : "Input is empty"
+    },
+    "durationMs" : 0,
+    "ts" : 1796381087237
+  }, {
+    "id" : "9",
+    "inputType" : "url",
+    "input" : "ht!tp://invalid_url_format.com/test",
+    "riskLevel" : "NotVerified",
+    "risk" : "unverified",
+    "state" : "NOT_VERIFIED",
+    "score" : null,
+    "status" : "not_verified",
+    "category" : "Not Verified",
+    "details" : "Malformed URL format: relative URL without a base",
+    "reasons" : [ "Malformed URL format: relative URL without a base" ],
+    "triggeredRules" : [ ],
+    "recommendation" : "Unable to complete inspection safely. Treat as untrusted and do not proceed.",
+    "error" : {
+      "kind" : "MalformedUrl(\"relative URL without a base\")",
+      "message" : "Malformed URL format: relative URL without a base"
+    },
+    "durationMs" : 8,
+    "ts" : 1796381087239
   } ]
 }

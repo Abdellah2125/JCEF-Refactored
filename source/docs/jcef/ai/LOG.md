@@ -2,6 +2,14 @@
 
 Newest first. One line per finished unit of work.
 
+- 2026-12-04 feat(sprint2): live per-item batch progress; dashboard subscribes
+  to `analysis:item-start`, creates neutral "Analyzing" rows, resolves them on
+  `item-done`, coalesces row/tally paints per frame, preserves virtual-list
+  scroll, and settles leftover rows as NotVerified; `ItemStartEvent` and
+  `ItemDoneEvent` carry `batchId`; quiet bridge rejection during shutdown. Evidence: 56 tests / 13
+  suites / 0 failures, `run-checks.bat` CHECKS PASSED (exit 0). Details:
+  `SPRINT01_02_IMPLEMENTATION.md`.
+
 - 2026-11-22 fix(ai): re-synced the dashboard summary card and settings AI UI
   from DAC_Tauri; restored the DAC `index.js` / `settings.js` AI blocks while
   keeping the JCEF virtual list and throttles; removed the BOM/mojibake; added

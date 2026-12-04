@@ -192,3 +192,34 @@ rows lost their warning glyph.
   display score at `min(points * 15, 99)` (same rule as the Rust scorer), so
   items with 7+ rule points show 99%.
 
+
+## 2026-12-04: live per-item batch progress (Sprint 02 gap)
+
+The engine and bridge already emitted `analysis:item-start`, but the dashboard had
+no listener, so the demand-driven bridge never serialized it. Batch rows only
+appeared after `analysis:batch-done`, which left the required per-item live
+progress missing.
+
+- `js/pages/index.js`: subscribe to `analysis:item-start`; create a neutral
+  `pending` row (label "Analyzing", spinner indicator, no score, no Low/Safe
+  claim); resolve that same row on `analysis:item-done`; coalesce row/tally DOM
+  updates in one `requestAnimationFrame`; reveal the live batch view on the
+  first started item; preserve scroll; settle any leftover pending row as
+  `NotVerified` when the batch closes; fix `rowNum` so `row-12` / `local-3` sort
+  by their numeric part. The local/mock batch pre-creates queued rows labeled
+  "Waiting for its turn..." so only actually-started Tauri items say "Analyzing".
+- `js/components/virtualList.js`: update rows already in the window via
+  `updateRow`, and add `setItems(list, { keepScroll: true })` so a live batch
+  does not reset scroll on every event.
+- `css/pages/index.css`: neutral pending-row/spinner styles, including the
+  reduced-motion path.
+- `js/core/events.js`, `js/core/java-shim.js`: stale demand comments updated
+  (`item-start` now has a consumer).
+- `Bridge.java`: `ItemStartEvent` and `ItemDoneEvent` now carry `batchId` so the
+  page can reject events from a cleared/older batch; field names `id`, `input`
+  and `result` are unchanged. Shutdown-time rejected commands are dropped
+  quietly instead of logging a `RejectedExecutionException`.
+
+Verified with `mvn -q clean verify` (56 tests, 13 suites, 0 failures) and
+`run-checks.bat` (`CHECKS PASSED`; smoke 10 rows, 2 Low / 2 Medium / 4 High /
+2 NotVerified).

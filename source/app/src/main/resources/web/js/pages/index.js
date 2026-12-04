@@ -92,14 +92,15 @@
          dropping stragglers from a previous, already-cleared run. */
       activeBatchId = null, cancelRequested = false,
       /* [T2b] batch rows: results stream into batchRows during the run (both the
-         mock and the Tauri path) and render as a scrollable verdict list when the
-         batch closes. batchRenderOrder mirrors the rendered sort (file order);
+         mock and the Tauri path) and render live as a scrollable verdict list;
+         batchRenderOrder mirrors the rendered sort (file order);
          rowRingIO builds each row's score ring lazily when it scrolls into view. */
-      batchRows = [], batchRenderOrder = [], rowRingIO = null;
+      batchRows = [], batchRenderOrder = [], rowRingIO = null, batchPendingById = null,
+      batchExpectedTotal = null;
 
   var subMsgs = ['Checking URL structure...', 'Analyzing language...', 'Comparing known patterns...'];
-  var RISK_LABEL = { low: 'Low risk', medium: 'Medium risk', high: 'High risk', unverified: 'Not verified', error: 'Error' };
-  var STATUS_LABEL = { verified: 'Verified', not_verified: 'Not Verified', error: 'Error' };
+  var RISK_LABEL = { low: 'Low risk', medium: 'Medium risk', high: 'High risk', unverified: 'Not verified', error: 'Error', pending: 'Analyzing' };
+  var STATUS_LABEL = { verified: 'Verified', not_verified: 'Not Verified', error: 'Error', pending: 'Pending' };
   var SPEED_MS = { fast: 1000, normal: 2000, slow: 3500 };
   /* D4: per-item demo delay (ms) passed to the Rust engine so batch progress
      stays visually inspectable even though the rules themselves run instantly. */
@@ -960,8 +961,15 @@
     if (!batchActive) { resetCsvUi(); setState('idle'); return; } /* cleared mid-run */
     var entry = String(batchEntries[i]).trim();
     var res = analyzeSafe(entry);
-    batchRows.push(res); /* [T2b] rendered as a verdict row when the batch closes */
-    pushRow(res, true);
+    var rec = resolveBatchRow(Object.assign({}, res, { id: 'local-' + i }), true);
+    if (DAC.history) {
+      if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(rec || res);
+      else if (typeof DAC.history.add === 'function') DAC.history.add(rec || res);
+    }
+    /* keep the old local-batch behaviour: the recent table updates as rows land,
+       while history is stored once via addDeferred / flush. */
+    tableBody.insertBefore(rowDom(rec || res), tableBody.firstChild);
+    trimTo(5);
     counts[res.risk]++;
     var done = i + 1;
     window.requestAnimationFrame(function () { updateBatchUI(done, total); });
@@ -978,7 +986,11 @@
   function rememberBatch(info) {
     if (!batchActive || !info) return;
     if (info.batchId) activeBatchId = String(info.batchId);
-    if (typeof info.total === 'number') updateBatchUI(0, info.total);
+    if (typeof info.total === 'number') {
+      batchExpectedTotal = info.total;
+      updateBatchUI(0, info.total);
+      scheduleBatchLive();
+    }
   }
   function isStaleBatchEvent(p) {
     return !!(p && p.batchId && activeBatchId && String(p.batchId) !== activeBatchId);
@@ -986,12 +998,145 @@
   function batchStartFailed(err) {
     batchActive = false;
     batchEntries = null;
+    cancelScheduledBatchLive();
+    clearBatchRowsUi();
     setBusy(false);
     resetCsvUi();
     setState('idle');
     showCsvError(readableErr(err));
     announce('Batch failed');
   }
+  function clearBatchRowsUi() {
+    batchRows = [];
+    batchRenderOrder = [];
+    batchPendingById = Object.create(null);
+    batchExpectedTotal = null;
+    cancelScheduledBatchLive();
+    if (batchListEl) {
+      batchListEl.textContent = '';
+      batchListEl.style.removeProperty('padding-top');
+      batchListEl.setAttribute('data-row-count', '0');
+    }
+    if (batchVirtual) batchVirtual.setItems([]);
+    if (batchTallyEl) batchTallyEl.textContent = '';
+    var meta = $('batch-meta');
+    if (meta) meta.textContent = '';
+  }
+
+  function pendingBatchRow(id, input, pos, queued) {
+    var shown = String(input == null ? '' : input);
+    return {
+      id: String(id),
+      input: shown,
+      type: 'url',
+      risk: 'pending',
+      score: 0,
+      status: 'pending',
+      details: 'Analysis in progress...',
+      reasons: [],
+      recommendation: '',
+      ts: Date.now(),
+      _pendingPos: pos,
+      _queued: queued === true
+    };
+  }
+
+  /* Live batch rows can arrive faster than the compositor can paint (a Tauri
+     batch emits item-start/item-done per entry). Coalesce all row/tally changes
+     into one paint per animation frame so bursts never thrash the DOM. */
+  var batchLiveRaf = 0;
+  function cancelScheduledBatchLive() {
+    if (batchLiveRaf) {
+      window.cancelAnimationFrame(batchLiveRaf);
+      batchLiveRaf = 0;
+    }
+  }
+  function scheduleBatchLive() {
+    if (batchLiveRaf) return;
+    batchLiveRaf = window.requestAnimationFrame(function () {
+      batchLiveRaf = 0;
+      syncBatchLive();
+    });
+  }
+
+  function liveProcessedCount() {
+    if (!counts) return 0;
+    return (counts.low || 0) + (counts.medium || 0) + (counts.high || 0)
+      + (counts.unverified || 0) + (counts.error || 0);
+  }
+
+  function syncBatchLive() {
+    if (!batchListEl) return;
+    var rows = batchRows.slice(0).sort(function (a, b) { return rowNum(a) - rowNum(b); });
+    batchRenderOrder = rows;
+    batchListEl.setAttribute('data-row-count', String(rows.length));
+    /* live header: processed count and tally move with the rows, so the batch
+       state is useful while it runs, not only after it closes. */
+    var meta = $('batch-meta');
+    if (meta) {
+      var total = (latestProgress && latestProgress.total) || batchExpectedTotal || rows.length;
+      meta.textContent = liveProcessedCount() + ' of ' + total + ' processed';
+    }
+    if (counts) renderTally(counts);
+    var virtual = rows.length > 60 ? ensureBatchVirtual() : null;
+    if (virtual) {
+      /* keep the reader's scroll position while items stream in */
+      virtual.setItems(rows, { keepScroll: true });
+      return;
+    }
+    if (batchVirtual) batchVirtual.setItems([]);
+    var keep = batchListEl.scrollTop;
+    batchListEl.textContent = '';
+    batchListEl.style.removeProperty('padding-top');
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < rows.length; i++) frag.appendChild(batchRowDom(rows[i], i));
+    batchListEl.appendChild(frag);
+    batchListEl.scrollTop = keep;
+  }
+
+  function upsertPendingRow(id, input, queued) {
+    if (!batchActive) return;
+    var key = String(id);
+    var shown = String(input == null ? '' : input);
+    var existing = batchPendingById && batchPendingById[key];
+    if (existing) {
+      if (shown && !existing.input) {
+        existing.input = shown;
+        scheduleBatchLive();
+      }
+      return;
+    }
+    var pos = batchRows.length;
+    var rec = pendingBatchRow(key, shown, pos, queued);
+    batchPendingById[key] = rec;
+    batchRows.push(rec);
+    /* reveal the live batch view as soon as the first item starts, so the user
+       watches items move from Analyzing to their verdict during execution. */
+    if (curState !== 'batch') setState('batch');
+    scheduleBatchLive();
+  }
+
+  function resolveBatchRow(result, alreadyUi) {
+    if (!batchActive || !result) return;
+    var ui = alreadyUi ? result : ipcToUi(result);
+    if (!ui) return;
+    var key = String(ui.id || '');
+    var pending = key && batchPendingById ? batchPendingById[key] : null;
+    if (pending) {
+      for (var k in ui) {
+        if (Object.prototype.hasOwnProperty.call(ui, k)) pending[k] = ui[k];
+      }
+      delete pending._pendingPos;
+      delete pending._queued;
+      delete batchPendingById[key];
+      scheduleBatchLive();
+      return pending;
+    }
+    batchRows.push(ui);
+    scheduleBatchLive();
+    return ui;
+  }
+
   /* Tauri batch: the total is unknown until the backend reports it, so the UI
      opens in a "reading" state and the progress events drive every number. */
   function startBatchTauri(name) {
@@ -1000,7 +1145,7 @@
     activeBatchId = null; /* the new batch id arrives with the start reply */
     aiReset(true);
     counts = { low: 0, medium: 0, high: 0, unverified: 0, error: 0 };
-    batchRows = []; /* [T2b] fresh verdict list per batch */
+    clearBatchRowsUi();
     latestProgress = null;
     batchUiPainted = false;
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
@@ -1009,7 +1154,6 @@
     }, 250);
     setBusy(true);
     setPanelRisk(null); /* T2a: no stale verdict tint while the batch runs */
-    if (batchTallyEl) batchTallyEl.textContent = '';
     csvError.hidden = true;
     csvError.textContent = '';
     csvSummary.hidden = false;
@@ -1042,21 +1186,52 @@
     cancelRequested = false;
     aiReset(true);
     counts = { low: 0, medium: 0, high: 0, unverified: 0, error: 0 };
-    batchRows = []; /* [T2b] fresh verdict list per batch */
+    clearBatchRowsUi();
+    batchExpectedTotal = entries.length;
+    /* Create pending rows immediately so the UI shows per-item live progress
+       even in the mock/local batch path. They are resolved in processRow(). */
+    for (var i = 0; i < entries.length; i++) {
+      upsertPendingRow('local-' + i, entries[i], true);
+    }
     setBusy(true);
     setPanelRisk(null); /* T2a: no stale verdict tint while the batch runs */
-    if (batchTallyEl) batchTallyEl.textContent = '';
     csvSummary.hidden = false;
     csvName.textContent = name;
     csvName.title = name;
     scanProgress.classList.remove('is-indet'); /* batch run = determinate "X of N" */
     updateBatchUI(0, entries.length);
-    setState('scanning');
+    setState('batch'); /* live per-item rows are visible from the first tick */
     announce('Batch scanning started — ' + entries.length + ' entries queued');
     scheduleRow(0, entries.length, tdMult);
   }
+  function settlePendingRows() {
+    /* A completed/cancelled batch must not leave rows frozen in "Analyzing".
+       No result for an entry is an unverified outcome, never Low/Safe. */
+    for (var i = 0; i < batchRows.length; i++) {
+      var r = batchRows[i];
+      if (!r || r.risk !== 'pending') continue;
+      r.risk = 'unverified';
+      r.status = 'not_verified';
+      r.score = 0;
+      r.details = cancelRequested
+        ? 'The batch was cancelled before this entry finished.'
+        : 'No result was received for this entry.';
+      r.reasons = [];
+      r.recommendation = '';
+      delete r._pendingPos;
+      delete r._queued;
+      if (counts) counts.unverified++;
+      if (DAC.history) {
+        if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(r);
+        else if (typeof DAC.history.add === 'function') DAC.history.add(r);
+      }
+    }
+    batchPendingById = Object.create(null);
+  }
   function finishBatch(total) {
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
+    cancelScheduledBatchLive();
+    settlePendingRows();
     /* A short batch can finish before the timer's next tick, so the bar would
        stay at the previous sample forever. Paint the closed state now. */
     var uiTotal = (latestProgress && latestProgress.total) || total;
@@ -1133,7 +1308,12 @@
   var rowCheckRecs = new WeakMap(); /* row-check host → pending draw-on, consumed by the IO */
 
   function rowNum(r) {
-    var n = parseInt(r && r.id, 10);
+    var raw = String((r && (r.id != null ? r.id : r.index)) == null ? '' : (r.id != null ? r.id : r.index));
+    var n = parseInt(raw, 10);
+    if (!isFinite(n)) {
+      var m = raw.match(/(\d+)/);
+      n = m ? parseInt(m[1], 10) : 0;
+    }
     return isFinite(n) ? n : 0;
   }
   function rowInputShown(rec) {
@@ -1143,6 +1323,7 @@
   }
   function rowSub(rec) {
     var r = rec.risk;
+    if (r === 'pending') return rec._queued ? 'Waiting for its turn...' : 'Analysis in progress...';
     if (r === 'low') return 'No issues detected';
     if (r === 'unverified' || r === 'error') return String(rec.details || 'This item could not be analyzed.');
     var reasons = Array.isArray(rec.reasons) ? rec.reasons : [];
@@ -1180,6 +1361,7 @@
     return rowRingIO;
   }
   function indicatorKind(risk) {
+    if (risk === 'pending') return 'pending';
     if (risk === 'medium' || risk === 'high') return 'score';
     if (risk === 'unverified') return 'unverified';
     if (risk === 'error') return 'error';
@@ -1196,7 +1378,32 @@
     ind.className = 'batch-row-ind';
     ind.setAttribute('data-ind', kind);
     ind.setAttribute('aria-hidden', 'true');
-    if (kind === 'score') {
+    if (kind === 'pending') {
+      var pending = document.createElement('span');
+      pending.className = 'batch-row-pending';
+      var spin = document.createElementNS(NSVG, 'svg');
+      spin.setAttribute('viewBox', '0 0 24 24');
+      spin.setAttribute('class', 'batch-pending-ring');
+      spin.setAttribute('aria-hidden', 'true');
+      spin.setAttribute('focusable', 'false');
+      spin.setAttribute('fill', 'none');
+      var track = document.createElementNS(NSVG, 'circle');
+      track.setAttribute('class', 'pending-track');
+      track.setAttribute('fill', 'none');
+      track.setAttribute('cx', '12');
+      track.setAttribute('cy', '12');
+      track.setAttribute('r', '9.4');
+      var arc = document.createElementNS(NSVG, 'circle');
+      arc.setAttribute('class', 'pending-arc');
+      arc.setAttribute('fill', 'none');
+      arc.setAttribute('cx', '12');
+      arc.setAttribute('cy', '12');
+      arc.setAttribute('r', '9.4');
+      spin.appendChild(track);
+      spin.appendChild(arc);
+      pending.appendChild(spin);
+      ind.appendChild(pending);
+    } else if (kind === 'score') {
       var ringHost = document.createElement('span');
       ringHost.className = 'ring-wrap batch-row-ring';
       ind.appendChild(ringHost);
@@ -1247,10 +1454,11 @@
   }
   function batchRowDom(rec, i, templateOnly) {
     var risk = rec.risk;
-    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : risk;
+    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : (risk === 'pending' ? 'pending' : risk);
     var li = document.createElement('li');
     li.className = 'batch-row';
     li.setAttribute('data-risk', rowRisk);
+    if (risk === 'pending') li.classList.add('is-pending');
     li.style.setProperty('--row-i', String(i < 20 ? i : 20)); /* capped stagger */
 
     var main = document.createElement('div');
@@ -1281,6 +1489,9 @@
     btn.className = 'btn btn-ghost batch-row-open';
     btn.setAttribute('data-idx', String(i));
     btn.setAttribute('aria-label', 'View details');
+    btn.hidden = risk === 'pending';
+    btn.disabled = risk === 'pending';
+    btn.setAttribute('aria-hidden', risk === 'pending' ? 'true' : 'false');
     var btnLbl = document.createElement('span');
     btnLbl.className = 'btn-label';
     btnLbl.textContent = 'View details';
@@ -1317,12 +1528,13 @@
     medium: { id: '0', input: '', risk: 'medium', score: 50, details: '', reasons: [] },
     high: { id: '0', input: '', risk: 'high', score: 90, details: '', reasons: [] },
     unverified: { id: '0', input: '', risk: 'unverified', score: 0, details: '', reasons: [] },
-    error: { id: '0', input: '', risk: 'error', score: 0, details: '', reasons: [] }
+    error: { id: '0', input: '', risk: 'error', score: 0, details: '', reasons: [] },
+    pending: { id: '0', input: '', risk: 'pending', score: 0, details: '', reasons: [] }
   };
-  /* one template per indicator shape: unverified (warning glyph) and error
-     (plain dashed ring) are separate shapes, unlike the shared data-risk="na" */
+  /* one template per indicator shape: unverified (warning glyph), error
+     (plain dashed ring), and pending (neutral spinner) are separate shapes. */
   function rowShapeKey(risk) {
-    return (risk === 'medium' || risk === 'high' || risk === 'unverified' || risk === 'error') ? risk : 'low';
+    return (risk === 'medium' || risk === 'high' || risk === 'unverified' || risk === 'error' || risk === 'pending') ? risk : 'low';
   }
   function rowTemplate(shapeKey) {
     if (!rowTemplates) rowTemplates = {};
@@ -1336,8 +1548,9 @@
   }
   function fillBatchRow(node, rec, i, animate) {
     var risk = rec.risk;
-    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : risk;
+    var rowRisk = (risk === 'unverified' || risk === 'error') ? 'na' : (risk === 'pending' ? 'pending' : risk);
     node.setAttribute('data-risk', rowRisk);
+    node.classList.toggle('is-pending', risk === 'pending');
     node.setAttribute('data-index', String(i));
     /* a windowed list still exposes the true position in the set */
     node.setAttribute('aria-posinset', String(i + 1));
@@ -1358,7 +1571,13 @@
     var sub = node.querySelector('.batch-row-sub');
     if (sub) sub.textContent = rowSub(rec);
     var btn = node.querySelector('.batch-row-open');
-    if (btn) btn.setAttribute('data-idx', String(i));
+    if (btn) {
+      btn.setAttribute('data-idx', String(i));
+      var pending = risk === 'pending';
+      btn.hidden = pending;
+      btn.disabled = pending;
+      btn.setAttribute('aria-hidden', pending ? 'true' : 'false');
+    }
     /* pooled rows keep whichever indicator they last drew; replace it when
        this record needs a different shape */
     var ind = node.querySelector('.batch-row-ind');
@@ -1497,6 +1716,7 @@
   }
   function openBatchDetail(rec) {
     if (!rec || !DAC.ui || typeof DAC.ui.detailsCard !== 'function') return;
+    if (rec.risk === 'pending') return;
     var h = DAC.ui.detailsCard(rec);
     var vis = [];
     var foot = h.card.querySelector('.modal-foot');
@@ -1578,10 +1798,9 @@
     if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
     batchActive = false;
     batchEntries = null;
-    batchRows = []; batchRenderOrder = []; /* [T2b] drop the cleared batch's verdict list */
+    clearBatchRowsUi(); /* [T2b] drop the cleared batch's verdict list */
     if (recentTimer) { window.clearTimeout(recentTimer); recentTimer = null; }
     recentPending = null;
-    if (batchTallyEl) batchTallyEl.textContent = '';
     scannerH = destroyVisual(scannerH);
     setBusy(false);
     inputEl.value = '';
@@ -1650,15 +1869,24 @@
         updateBatchUI(p.done, p.total);
       }
     });
+    TD.events.on('analysis:item-start', function (p) {
+      if (!batchActive || !p) return;
+      if (p.batchId && isStaleBatchEvent(p)) return;
+      var id = p.id || p.itemId || p.inputId || (p.item && p.item.id) || null;
+      var input = (p.input != null) ? p.input : (p.content != null ? p.content : ((p.item && p.item.input) || ''));
+      if (!id) return;
+      upsertPendingRow(id, input);
+    });
     TD.events.on('analysis:item-done', function (p) {
       if (!batchActive || !p || !p.result) return;
+      if (p.batchId && isStaleBatchEvent(p)) return;
       /* A result cancelled by the CURRENT run is delivered on purpose (D5);
          the same marker arriving with no cancel request is a straggler from an
          older, already-cleared batch — drop it. */
       if (p.result.error && p.result.error.kind === 'BatchCancelled' && !cancelRequested) return;
-      var ui = ipcToUi(p.result);
+      var ui = resolveBatchRow(p.result);
+      if (!ui) return;
       if (!(ui.risk in counts)) ui.risk = 'unverified'; /* contract-violation guard */
-      batchRows.push(ui); /* [T2b] rendered as a verdict row when the batch closes */
       if (DAC.history) {
         if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(ui);
         else if (typeof DAC.history.add === 'function') DAC.history.add(ui);
