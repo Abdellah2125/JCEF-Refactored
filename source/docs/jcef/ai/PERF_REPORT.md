@@ -231,7 +231,7 @@ Artifacts: `perf-report.json`, `compat-report.json`; copies in
 
 ## JCEF / Chromium end-to-end baseline (2026-12-04)
 
-Measured in three separate Windows CI runs using the actual packaged JCEF
+Measured in four separate Windows CI runs using the actual packaged JCEF
 launcher and the same 500-row `stress_500.csv` fixture and shared
 `harness/perf.js` phases. This is an end-to-end UI workflow measurement:
 file-drop handler, CSV parsing, Java bridge, concurrent engine, event
@@ -247,10 +247,10 @@ microbenchmark.
 | Runtime | JCEF / Chromium 135 |
 | Viewport | 1028 x 661 CSS pixels |
 | CEF state | Warm runtime; the preceding JCEF smoke step initialized the bundle |
-| Page ready | 1,226--1,602 ms across the three runs |
+| Page ready | 1,212--1,602 ms across the four runs |
 | Workload | 500 rows from `stress_500.csv`, fast UI preset |
-| Runs | [47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212), [47443723751](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751), [47443897361](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361) |
-| Latest report artifact | `jcef-verification-and-performance-reports` (artifact ID 15898598112) |
+| Runs | [47442237212](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47442237212), [47443723751](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443723751), [47443897361](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47443897361), [47444417532](https://github.com/Abdellah2125/JCEF-Refactored/actions/runs/47444417532) |
+| Latest report artifact | `jcef-verification-and-performance-reports` (artifact ID 15898473616) |
 
 ### Repeated 500-row results
 
@@ -259,27 +259,29 @@ microbenchmark.
 | 47442237212 | 4,015 ms | 124.53 rows/s | 0 |
 | 47443723751 | 4,020 ms | 124.38 rows/s | 1 |
 | 47443897361 | 4,016 ms | 124.50 rows/s | 1 |
-| **Mean** | **4,017 ms** | **124.47 rows/s** | **0.67 / run** |
+| 47444417532 | 3,981 ms | 125.60 rows/s | 0 |
+| **Mean** | **4,008 ms** | **124.75 rows/s** | **0.5 / run** |
 
-Across the runs, batch frame averages ranged from 15.63 to 15.94 ms; the
-maximum observed batch frame was 46.9 ms. The p95 frame interval remained
-approximately 15.7 ms. Scrolling averaged 15.60 ms per frame in all three
-runs, with no scroll frames over 32 ms. Page-ready measurements were warm
-runtime launches and do not include first-time CEF download/extraction.
+Across the runs, batch frame averages ranged from 15.62 to 15.94 ms; the
+maximum observed batch frame was 46.9 ms. Two runs recorded one frame above
+32 ms and two recorded none. Scrolling averaged 15.60--15.61 ms per frame
+across all four runs, with no scroll frames over 32 ms. Page-ready measurements
+were warm-runtime launches and do not include first-time CEF download or
+extraction.
 
 All runs completed 500 item-done events and 500 logical rows. The active DOM
 contained 5 rows at batch completion and 14 rows during the measured scroll
-window. Virtual-list look checks passed for rows 0, 1, 250 and 499. All three
+window. Virtual-list look checks passed for rows 0, 1, 250 and 499. All four
 reports recorded no navigation and no diagnostic JavaScript errors.
 
 ### Interpretation and limits
 
-- The observed mean of 124.47 rows/second is end-to-end throughput for this
+- The observed mean of 124.75 rows/second is end-to-end throughput for this
   fixture and runner. It includes the configured per-item UI delay and
   bridge/UI work; it must not be described as raw analyzer throughput.
-- Two of the three runs recorded one frame above 32 ms during streaming;
-  this is retained in the report rather than selecting only the best run.
-  No measured scroll frame exceeded 32 ms.
+- The two runs with one frame above 32 ms are retained in the summary rather
+  than selecting only the best samples. No measured scroll frame exceeded
+  32 ms.
 - The page-ready figures are warm-runtime measurements. They do not include
   first-time CEF download or extraction.
 - The JavaFX measurements above were captured on a different Windows desktop
