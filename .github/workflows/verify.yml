@@ -78,10 +78,16 @@ jobs:
         shell: pwsh
         run: |
           java "-Dtd.verify.out=$env:GITHUB_WORKSPACE\jcef-batch-report.json" -jar source/app/target/threat-detector-java-1.0.0-all.jar --verify-batch
-      - name: Upload JCEF verification report
+      - name: Run real JCEF 500-row performance benchmark
+        shell: pwsh
+        run: |
+          java "-Dtd.verify.out=$env:GITHUB_WORKSPACE\jcef-perf-report.json" -jar source/app/target/threat-detector-java-1.0.0-all.jar --jcef --perf-jcef
+      - name: Upload JCEF verification and performance reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jcef-batch-smoke-report
-          path: jcef-batch-report.json
+          name: jcef-verification-and-performance-reports
+          path: |
+            jcef-batch-report.json
+            jcef-perf-report.json
           if-no-files-found: warn
