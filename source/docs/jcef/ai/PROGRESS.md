@@ -2,7 +2,7 @@
 
 Living project memory for the Java desktop application (JavaFX WebView + JCEF/Chromium). Newest entries first.
 
-## Status: Sprint 01/02 implementation and JCEF CI/performance verification complete
+## Status: Sprint 01/02 implementation, JCEF verification and final report complete
 
 - Source of truth: `C:\Users\ASUS Vivo\Desktop\DAC_Tauri` (read-only).
 - Product UI copied from `DAC_Tauri\src` into `app\src\main\resources\web`.
@@ -20,10 +20,29 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
   "Analyzing" rows that resolve in place; leftover rows settle as NotVerified.
 - Real Windows JCEF E2E: **PASS**; actual file input → FileReader → Java bridge →
   batch engine → 10 rendered rows; Clear-during-read regression also passes.
-- Real JCEF 500-row benchmark: **4/4 PASS**; mean 4,008 ms and 124.75
-  end-to-end rows/s; 500 logical rows rendered in every run.
+- Real JCEF 500-row benchmark: **4/4 baseline samples PASS**; mean 4,008 ms
+  and 124.75 end-to-end rows/s; the final report-build CI also reran the gate.
+- Final report: **PDF compiled successfully**, 14 main-content pages and 20 total
+  pages; artifact `course-project-report-pdf` ID `15900061430`.
 
 ## Phase log
+
+### Phase 8 - Final course project report (2026-12-04)
+
+- Created the English LaTeX course report with the agreed nine-section
+  structure. It covers Sprint 01 and Sprint 02 only.
+- The report includes architecture and concurrency diagrams, implementation
+  details, shared-UI screenshots, automated verification, four-run JCEF
+  performance baseline, limitations and references.
+- Final complete CI run `47445129268`, commit
+  `664f9b8d3d387c4340e850e39173a88af110dc27`: core 56/56, app 10/10, frontend
+  adapter 3/3, full Maven BUILD SUCCESS, JCEF batch E2E PASS, JCEF benchmark
+  PASS, LaTeX report build PASS.
+- PDF length: **14 main-content pages** (within the required 12--15 range),
+  **20 total pages** including cover, lists and references.
+- Artifact: `course-project-report-pdf`, ID `15900061430`.
+- The cover has two intentional placeholders: group members' full names and
+  the official submission date. Fill these before submission.
 
 ### Phase 7 - JCEF / Chromium performance benchmark (2026-12-04)
 
@@ -34,19 +53,19 @@ Living project memory for the Java desktop application (JavaFX WebView + JCEF/Ch
   `jcef-perf-report.json`.
 - Assertions require no navigation, all 500 item-done events, 500 logical rows,
   and correct virtual-list look/ARIA checks for rows 0, 1, 250 and 499.
-- Windows CI runs `47442237212`, `47443723751`, `47443897361` and
-  `47444417532` all passed the 500-row JCEF benchmark. The latest completed
-  full verification run is `47444417532` (source commit
-  `e974af2c2995934076b71c2e8b72b1f2283b330e`): core 56/56, app 10/10, frontend
-  adapter 3/3, full Maven verification success, JCEF 10-row E2E pass and JCEF
-  performance pass.
+- Baseline runs `47442237212`, `47443723751`, `47443897361` and
+  `47444417532` all passed the 500-row JCEF benchmark. Final full verification
+  run `47445129268` (commit `664f9b8d3d387c4340e850e39173a88af110dc27`) reran
+  core 56/56, app 10/10, frontend adapter 3/3, full Maven verification, JCEF
+  10-row E2E and the JCEF performance gate; all passed.
 - Across four samples, mean batch/UI completion was 4,008 ms (124.75
   end-to-end rows/s). Streaming frame averages ranged 15.62--15.94 ms, with
   zero or one frame over 32 ms; scroll average was 15.60--15.61 ms with zero
   long frames. Every run rendered 500 logical rows and passed all look checks.
-- Latest archived report artifact: `jcef-verification-and-performance-reports`,
-  ID `15898473616`. Full details and the non-comparable JavaFX baseline caveat
-  are recorded in `PERF_REPORT.md`.
+- Representative baseline report artifact: `jcef-verification-and-performance-reports`,
+  ID `15898473616`. The final full verification run also archived a fresh report
+  as artifact `15899328230`. Full details and the non-comparable JavaFX baseline
+  caveat are recorded in `PERF_REPORT.md`.
 
 ### Phase 6 - CSV startup/cancellation races and real JCEF verification (2026-12-04)
 
