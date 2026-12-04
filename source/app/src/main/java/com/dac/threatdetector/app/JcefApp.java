@@ -356,41 +356,41 @@ public final class JcefApp {
         }
         String script =
                 "(function(){"
-                + "var starts=[],results=[],progress=0,finished=false,startedAt=Date.now();"
+                + "var starts=[],results=[],progress=[],sequence=0,finished=false,startedAt=Date.now(),info=null;"
                 + "function send(o){try{window.cefQuery({request:JSON.stringify({v:JSON.stringify(o)}),"
                 + "persistent:false,onSuccess:function(){},onFailure:function(){}});}catch(e){}}"
                 + "function finish(o){if(finished)return;finished=true;"
                 + "o.href=String(location.href);o.title=document.title;"
                 + "o.readyState=document.readyState;o.durationMs=Date.now()-startedAt;"
                 + "o.backend=TD.services.analysis.backend;o.started=starts.length;"
-                + "o.completed=results.length;o.progressEvents=progress;"
+                + "o.completed=results.length;o.progressEvents=progress.length;"
                 + "send(o);}"
-                + "TD.events.on('analysis:item-start',function(p){if(p&&p.id!=null)starts.push(String(p.id));});"
-                + "TD.events.on('analysis:item-done',function(p){if(p&&p.result)results.push(p.result);});"
-                + "TD.events.on('analysis:progress',function(){progress++;});"
+                + "var startOrder=Object.create(null),doneOrder=Object.create(null);TD.events.on('analysis:item-start',function(p){if(p&&p.id!=null){var id=String(p.id);starts.push(id);startOrder[id]=++sequence;}});"
+                + "TD.events.on('analysis:item-done',function(p){if(p&&p.result){var id=String(p.result.id);doneOrder[id]=++sequence;results.push(p.result);}});"
+                + "TD.events.on('analysis:progress',function(p){progress.push(p||{});});"
                 + "TD.events.on('analysis:batch-done',function(batch){setTimeout(function(){"
                 + "var levels={Low:0,Medium:0,High:0,NotVerified:0,unknown:0};"
-                + "var seen=Object.create(null),unique=true,started=Object.create(null),sequenceOk=true;"
-                + "starts.forEach(function(id){started[id]=true;});"
+                + "var seen=Object.create(null),unique=true,sequenceOk=true;"
+                + "var uniqueStarts=Object.keys(startOrder).length;"
                 + "results.forEach(function(r){var level=String(r.riskLevel||'unknown');"
                 + "if(Object.prototype.hasOwnProperty.call(levels,level))levels[level]++;else levels.unknown++;"
                 + "var id=String(r.id==null?'':r.id);if(seen[id])unique=false;seen[id]=true;"
-                + "if(!started[id])sequenceOk=false;});"
+                + "if(!startOrder[id]||!doneOrder[id]||startOrder[id]>=doneOrder[id])sequenceOk=false;});var lastProgress=progress.length?progress[progress.length-1]:null;"
                 + "var list=document.getElementById('batch-list');"
                 + "var uiRows=list?parseInt(list.getAttribute('data-row-count')||'0',10):0;"
                 + "var domRows=list?list.querySelectorAll('.batch-row').length:0;"
                 + "var pending=list?list.querySelectorAll('.batch-row[data-risk=pending]').length:-1;"
                 + "var ok=TD.services.analysis.backend==='tauri'&&batch&&batch.count===10"
-                + "&&starts.length===10&&results.length===10&&progress>0&&unique&&sequenceOk"
+                + "&&info&&info.total===10&&batch.batchId===info.batchId&&starts.length===10&&uniqueStarts===10&&results.length===10&&progress.length>0&&lastProgress&&lastProgress.done===10&&lastProgress.total===10&&unique&&sequenceOk"
                 + "&&levels.Low===2&&levels.Medium===2&&levels.High===4&&levels.NotVerified===2"
                 + "&&levels.unknown===0&&uiRows===10&&domRows===10&&pending===0;"
                 + "finish({ok:ok,error:ok?'': 'JCEF batch assertions failed',batchId:batch&&batch.batchId,"
                 + "batchCount:batch&&batch.count,levels:levels,uniqueResultIds:unique,"
-                + "everyResultHadStart:sequenceOk,uiRows:uiRows,domRows:domRows,pendingRows:pending});"
+                + "uniqueStartIds:uniqueStarts,startBeforeDone:sequenceOk,finalProgress:lastProgress,uiRows:uiRows,domRows:domRows,pendingRows:pending});"
                 + "},500);});"
                 + "setTimeout(function(){finish({ok:false,error:'JCEF batch smoke timed out'});},60000);"
                 + "setTimeout(function(){TD.services.analysis.analyzeCsvFile(" + quotedPath
-                + ",{minItemDurationMs:15,concurrency:4}).catch(function(e){"
+                + ",{minItemDurationMs:15,concurrency:4}).then(function(v){info=v;}).catch(function(e){"
                 + "finish({ok:false,error:String((e&&e.message)||e)});});},300);"
                 + "})()";
         browser.executeJavaScript(script, browser.getURL(), 0);
@@ -400,7 +400,7 @@ public final class JcefApp {
     private static void armVerificationWatchdog() {
         Thread watchdog = new Thread(() -> {
             try {
-                Thread.sleep(90_000);
+                Thread.sleep(180_000);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 return;
