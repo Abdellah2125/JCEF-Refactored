@@ -3,6 +3,10 @@
 The report source is `report.tex`. It follows the agreed nine-section
 Course Project Report structure and covers Sprint 01 and Sprint 02 only.
 
+## Final status
+
+The two-sprint implementation and automated verification are complete within the course-project scope. The verified PDF is a compiled deliverable; only the group-member names and official submission date remain as cover-page metadata to fill in before academic submission.
+
 ## Before submission
 
 Replace the two cover-page placeholders in `report.tex`:
