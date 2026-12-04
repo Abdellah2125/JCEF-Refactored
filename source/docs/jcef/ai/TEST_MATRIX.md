@@ -1,6 +1,6 @@
 # Test matrix and gate evidence
 
-Latest automated CI gate: 2026-12-04, commit `83003fe34898b85612db94ee35ab3be90cab7bc7`, Temurin Java 22.0.2. Core tests: **56 passed**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G5 PASS, with the added regression coverage below**.
+Latest automated CI gate: 2026-12-04, commit `9c8484109681fba26d2dbd2a2f8aa1aee0e49fec`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows end-to-end batch smoke: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**. Status: **G1-G6 PASS**.
 
 ## G1 - Dataset levels, scores and rules
 
@@ -66,8 +66,10 @@ Java adds beyond the Rust suite: `BatchRegistryTest` (2),
 `MessageRulesTest` (4), the `bad_rows.csv` fixture test (1), two additional
 `EngineTest` regression cases, and the quoted-multiline CSV cases. The latest
 Core CI run reports **56 tests, 0 failures, 0 errors, 0 skipped** across 13
-JUnit suites. The separate full multi-module job completed `mvn clean verify`
-with **BUILD SUCCESS** on the same commit (Temurin Java 22.0.2, 2026-12-04).
+JUnit suites. The app module reports **10 tests, 0 failures, 0 errors, 0 skipped**
+across `WindowStateTest` (9) and `BridgeBatchIdTest` (1). The separate full
+multi-module job completed `mvn clean verify` with **BUILD SUCCESS** on the same
+commit (Temurin Java 22.0.2, 2026-12-04).
 
 ```bat
 mvn -q clean verify
@@ -116,6 +118,18 @@ varying batch sizes `{1, 100, 1000, 5000}` under concurrency limits `{1, 8, 32}`
 preserve every unique result and terminal event. The varying-size test is a correctness
 regression test, not a throughput benchmark.
 
+Frontend adapter race tests (`source/app/src/test/js/analysis-service.test.js`)
+run under Node 22 and cover: cancellation requested before the backend returns
+`batchId`; a cancelled old start resolving after a newer batch starts; and a
+fast `batch-done` arriving before its start reply without resurrecting the old ID.
+Result: **3/3 passed**. `BridgeBatchIdTest` also requests 10,000 IDs concurrently
+and asserts uniqueness.
+
+The page now buffers batch events received while its start reply is still
+pending, then replays only events matching the returned `batchId`. Clear also
+invalidates outstanding native-picker and `FileReader` callbacks, preventing a
+stale file selection from starting a new analysis after the UI was reset.
+
 Per-item UI progress is now driven by the same `onItemStart` stream:
 `analysis:item-start` creates a neutral "Analyzing" row, `analysis:item-done`
 resolves the same row, and a leftover pending row is settled as `NotVerified`
@@ -150,6 +164,38 @@ NotVerified=2} backend=tauri windowOk=true themeOk=true`, ~7 s (includes the
 two theme reloads). The report also asserts that the shown window sits inside
 the primary visual bounds, and that dark mode yields `data-theme=dark` with a
 low-luminance body while light yields `data-theme=light` with a bright body.
+
+## G6 - Real JCEF / Chromium batch and Clear end-to-end test
+
+CI job: **JCEF Chromium batch end-to-end smoke** (windows-latest), command
+executed against the packaged JCEF launcher:
+
+~~~powershell
+java "-Dtd.verify.out=$env:GITHUB_WORKSPACE\jcef-batch-report.json" -jar source/app/target/threat-detector-java-1.0.0-all.jar --verify-batch
+~~~
+
+This test starts the actual JCEF runtime and local web host. It simulates a user
+selecting the bundled CSV through the real HTML file input (DataTransfer / File),
+so the page change handler, FileReader, JavaScript adapter, Java bridge, CSV
+parser, concurrent engine, event stream, and result-list rendering are exercised
+together. It does not call the analysis service directly.
+
+Assertions:
+
+- backend=tauri; returned batchId matches the terminal event.
+- Exactly 10 item-start and 10 item-done events; each start precedes its own
+  result; all result IDs are unique.
+- Final progress is 10/10; exact distribution is 2 Low, 2 Medium, 4 High,
+  and 2 NotVerified.
+- The real UI contains 10 rendered batch rows, with 0 pending rows.
+- A second synthetic file selection followed immediately by Clear invalidates
+  the in-flight FileReader: analyzeCsvContent is never called and the list is
+  reset.
+
+Latest result: **PASS**, VERIFY_RESULT.ok=true, uiRows=10, domRows=10,
+pendingRows=0, clearDuringFileRead=true, completed in about 1.3 seconds.
+CI run: 47440806715 on commit 9c8484109681fba26d2dbd2a2f8aa1aee0e49fec.
+The JSON report is uploaded as the jcef-batch-smoke-report workflow artifact.
 
 ## Performance harness
 
@@ -193,5 +239,6 @@ gate; their impact is either absent or mitigated in the shim.
 run-checks.bat
 ```
 
-Runs `mvn clean verify`, the smoke test, and the compatibility audit. Expected
-last line: `CHECKS PASSED`.
+Runs `mvn clean verify`, the JavaFX WebView smoke test, and the compatibility
+audit. The separate Windows CI job runs the real JCEF batch end-to-end test.
+Expected local gate last line: `CHECKS PASSED`.
