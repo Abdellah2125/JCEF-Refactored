@@ -1,0 +1,793 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Page layout and typography ----------
+\usepackage[a4paper,margin=2.45cm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.12}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.35em}
+
+% ---------- Tables, figures, diagrams and code ----------
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{url}
+
+% ---------- Visual identity ----------
+\definecolor{navy}{HTML}{142B4A}
+\definecolor{blue}{HTML}{2563EB}
+\definecolor{paleBlue}{HTML}{EAF1F8}
+\definecolor{lightGray}{HTML}{F3F5F7}
+\definecolor{midGray}{HTML}{667085}
+\definecolor{codeGreen}{HTML}{16794B}
+\definecolor{codeRed}{HTML}{B42318}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=blue,
+  citecolor=navy,
+  pdftitle={Multi-Threaded Threat Detection Desktop App},
+  pdfauthor={Concurrency Programming Course Project}
+}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{blue}}{\thesubsubsection}{0.55em}{}
+\captionsetup{font=small,labelfont=bf}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.2em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=0.2em,topsep=0.3em}
+\graphicspath{{../ai/evidence/}}
+
+% ---------- Running header ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{midGray}{Concurrency Programming -- Course Mini-project}}
+\fancyhead[R]{\small\textcolor{midGray}{Threat Detection Desktop App}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ---------- Code style ----------
+\lstdefinestyle{javacode}{
+  language=Java,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue}\bfseries,
+  commentstyle=\color{codeGreen}\itshape,
+  stringstyle=\color{codeRed},
+  numbers=left,
+  numberstyle=\tiny\color{midGray},
+  stepnumber=1,
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{midGray!35},
+  backgroundcolor=\color{lightGray},
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b
+}
+\lstset{style=javacode}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcounter{mainstartpage}
+\newcounter{mainendpage}
+
+\begin{document}
+
+% ============================================================
+% 1. COVER PAGE
+% ============================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+\vspace*{0.4cm}
+{\Large\bfseries University Abdelhamid Mehri -- Constantine 2\par}
+\vspace{0.2cm}
+{\large Faculty of New Technologies of Information and Communication\par}
+{\large Department of Software Technologies and Information Systems\par}
+\vspace{1.1cm}
+{\large\textcolor{blue}{Concurrency Programming}\par}
+{\large Course Mini-project (2026--2027)\par}
+\vspace{1.5cm}
+{\color{navy}\rule{0.92\textwidth}{1.2pt}\par}
+\vspace{0.7cm}
+{\Huge\bfseries\color{navy} Multi-Threaded Threat Detection Desktop App\par}
+\vspace{0.55cm}
+{\Large Project Report\par}
+\vspace{0.7cm}
+{\color{navy}\rule{0.92\textwidth}{1.2pt}\par}
+\vspace{1.4cm}
+\begin{tabularx}{0.82\textwidth}{>{\bfseries}p{0.30\textwidth}Y}
+Module: & Concurrency Programming\\[0.45em]
+Instructor: & Dr. Boudjellal Nada\\[0.45em]
+Prepared by: & \textit{[Insert the full names of all group members]}\\[0.45em]
+Academic year: & 2026--2027\\[0.45em]
+Submission date: & \textit{[Insert the official submission date]}\\
+\end{tabularx}
+\vfill
+{\large Constantine, Algeria\par}
+\end{center}
+\end{titlepage}
+
+% ============================================================
+% 2. TABLE OF CONTENTS, FIGURES & TABLES
+% ============================================================
+\pagenumbering{roman}
+\setcounter{page}{1}
+\section*{2. Table of Contents, Figures \& Tables}
+\addcontentsline{toc}{section}{2. Table of Contents, Figures \& Tables}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+% Main-content pagination starts here; cover and lists are excluded.
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\setcounter{mainstartpage}{1}
+
+% ============================================================
+% 3. INTRODUCTION
+% ============================================================
+\section{Introduction}
+\subsection{Background}
+Digital communication exposes students, employees and organizations to
+suspicious links and deceptive messages. A URL may conceal its destination,
+use an unencrypted protocol, contain a misleading domain structure, or route
+through a shortening service. A message may apply urgency, threaten account
+suspension, request an action, or directly ask the recipient to disclose
+authentication secrets. Users need a practical way to inspect these indicators
+before interacting with an unfamiliar input.
+
+The project addresses this need through a desktop application that analyses a
+single URL or message and processes a CSV file containing multiple entries.
+The application applies local heuristic rules, combines the detected indicators
+into a risk score, and presents a readable verdict. Batch analysis introduces a
+second engineering problem: hundreds or thousands of independent entries must
+be processed concurrently without freezing the graphical interface, corrupting
+shared state, losing results, or presenting unfinished work as safe.
+
+\subsection{Problem Statement}
+A sequential implementation is simple but becomes slow for large batches.
+Launching an unrestricted task for every row is also unsafe because it can
+create excessive resource pressure. In addition, a desktop user interface must
+remain responsive while results arrive asynchronously. The system therefore
+needs a controlled concurrency model, explicit event delivery, reliable
+cancellation, input validation, and a clear distinction between a negative
+finding and an input that could not be verified.
+
+The project solves these problems with a modular Java application, a
+Chromium-based JCEF desktop shell, a local rule-based analysis engine, and a
+bounded-concurrency batch pipeline. The interface displays both the overall
+batch progress and the state of individual entries.
+
+\subsection{Objectives}
+The main objectives are:
+\begin{itemize}
+  \item Build a desktop interface for single URL/message analysis and CSV batch analysis.
+  \item Detect suspicious URL and message patterns using transparent local rules.
+  \item Aggregate rule points into Low, Medium and High risk levels.
+  \item Preserve \texttt{NOT\_VERIFIED} when validation or analysis cannot produce a reliable verdict.
+  \item Keep the interface responsive while a batch is processed concurrently.
+  \item Protect shared state and bound the number of simultaneously active analyses.
+  \item Provide live per-item progress, final batch status and non-blocking cancellation.
+  \item Verify correctness, concurrency behaviour, frontend races and real JCEF execution.
+\end{itemize}
+
+\subsection{Project Scope}
+The delivered course project contains exactly two implementation sprints:
+\textbf{Sprint 01} covers the desktop application, inputs, detection rules,
+results, CSV handling and error behaviour; \textbf{Sprint 02} covers Java
+concurrency, shared-resource safety, cancellation, live progress, and
+performance-oriented verification. No Sprint 03 is included in this report.
+
+The detector uses the local rule-based approach (Option A) as its primary
+classification mechanism. The optional AI service is secondary and does not
+replace or override the rule-based verdict. The application is designed to
+perform its core classification without requiring a remote detection API.
+
+\subsection{Report Organization}
+Section 4 describes the development methodology, technology stack and
+architecture. Section 5 explains the implementation and concurrency design.
+Section 6 presents the user interface. Section 7 discusses the verification
+results, measured performance and remaining limitations. Section 8 concludes
+the project and identifies practical future work.
+
+% ============================================================
+% 4. METHODOLOGY
+% ============================================================
+\section{Methodology}
+\subsection{Development Approach}
+The work was organized into two requirement-driven sprints. Sprint 01
+established the end-to-end product flow: user input, validation, analysis,
+verdict construction and presentation. Sprint 02 strengthened the batch
+execution path by introducing bounded concurrency, cancellation and
+event-driven progress. Each change was followed by focused tests and a
+multi-module build. Later regression work concentrated on failure isolation,
+CSV edge cases, batch lifecycle races and the actual JCEF runtime.
+
+The implementation preserves a separation between the user interface, the
+desktop bridge and the analysis core. This makes it possible to test most
+business logic without starting a graphical browser and to test the browser
+integration separately through Windows CI.
+
+\subsection{Technology Stack}
+\begin{table}[H]
+\centering
+\caption{Main technologies used in the project}
+\label{tab:stack}
+\begin{tabularx}{\textwidth}{p{0.24\textwidth}Y}
+\toprule
+\textbf{Technology} & \textbf{Role in the application}\\
+\midrule
+Java 22 & Main implementation language; virtual threads and standard concurrency APIs.\\
+Maven & Multi-module build, dependency management and test execution.\\
+JCEF / Chromium 135 & Packaged desktop browser runtime for the production-style shell.\\
+Swing / AWT & Native desktop window hosting the heavyweight JCEF browser component.\\
+HTML, CSS and JavaScript & Shared interface, forms, CSV interactions, result rendering and event handling.\\
+Jackson & JSON serialization between the browser page and Java bridge.\\
+Apache Commons CSV & Parsing CSV documents, including quoted fields and multiline records.\\
+JUnit 5 and Node.js 22 & Java unit/regression tests and frontend adapter race tests.\\
+GitHub Actions & Reproducible Linux build/tests and Windows JCEF end-to-end verification.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{System Architecture}
+The repository is organized as a Maven parent project with two main modules.
+The \texttt{core} module contains input models, validation, URL/message rules,
+scoring, CSV parsing, the concurrent engine and cancellation primitives. The
+\texttt{app} module contains the desktop launchers, JCEF/JavaFX shells, local
+web host, Java bridge and web resources.
+
+The browser page communicates through a small JavaScript compatibility shim.
+The shim exposes the command/event surface expected by the existing frontend,
+but the runtime is Java and JCEF: this is not a Rust/Tauri backend. JCEF calls
+are transported through \texttt{CefMessageRouter}; the bridge executes work
+outside the browser UI thread and returns serialized replies and events to the
+page.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.65cm and 0.75cm,
+  layer/.style={draw=navy,rounded corners=3pt,fill=paleBlue,align=center,
+                minimum width=3.0cm,minimum height=0.85cm,font=\small},
+  core/.style={draw=blue,rounded corners=3pt,fill=blue!7,align=center,
+               minimum width=3.2cm,minimum height=0.85cm,font=\small},
+  arrow/.style={-{Stealth[length=2.2mm]},thick,color=navy}
+]
+\node[layer] (ui) {Desktop UI\\HTML / CSS / JavaScript};
+\node[layer,below=of ui] (shim) {JavaScript compatibility shim\\commands and events};
+\node[layer,below=of shim] (bridge) {JCEF CefMessageRouter\\Java Bridge};
+\node[core,below=of bridge] (engine) {Core analysis engine\\validation and concurrency};
+\node[core,below left=0.75cm and 0.15cm of engine] (rules) {URL and message rules\\cumulative scoring};
+\node[core,below right=0.75cm and 0.15cm of engine] (csv) {CSV parser\\typed and plain formats};
+\node[layer,below=1.0cm of engine] (events) {Results and progress events\\JSON replies};
+\draw[arrow] (ui) -- (shim);
+\draw[arrow] (shim) -- (bridge);
+\draw[arrow] (bridge) -- (engine);
+\draw[arrow] (engine) -- (rules);
+\draw[arrow] (engine) -- (csv);
+\draw[arrow] (rules) -- (events);
+\draw[arrow] (csv) -- (events);
+\draw[arrow] (events.west) -- ++(-2.0,0) |- (ui.west);
+\end{tikzpicture}
+\caption{High-level architecture and browser-to-core communication}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Concurrency Design}
+A CSV batch consists of independent rows. The engine creates virtual-thread
+tasks for the rows and uses a fair \texttt{Semaphore} to limit how many tasks
+may pass into the analysis stage concurrently. An
+\texttt{ExecutorCompletionService} allows the calling aggregator to consume
+completed results in completion order. Only the aggregator updates batch
+counters and emits progress snapshots; this avoids multiple workers racing to
+mutate shared totals.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.6cm,
+  step/.style={draw=navy,rounded corners,fill=lightGray,align=center,
+               minimum width=2.6cm,minimum height=0.8cm,font=\small},
+  arrow/.style={-{Stealth[length=2mm]},thick,color=navy}
+]
+\node[step] (parse) {Parse CSV\\into row items};
+\node[step,right=of parse] (submit) {Submit virtual-thread\\tasks};
+\node[step,right=of submit] (sem) {Acquire fair\\Semaphore permit};
+\node[step,right=of sem] (analyze) {Validate and\\analyse item};
+\node[step,below=1.0cm of analyze] (complete) {CompletionService\\returns result};
+\node[step,left=of complete] (aggregate) {Single aggregator\\updates counters};
+\node[step,left=of aggregate] (events) {Emit item and\\progress events};
+\draw[arrow] (parse) -- (submit);
+\draw[arrow] (submit) -- (sem);
+\draw[arrow] (sem) -- (analyze);
+\draw[arrow] (analyze) -- (complete);
+\draw[arrow] (complete) -- (aggregate);
+\draw[arrow] (aggregate) -- (events);
+\draw[arrow] (events.west) -- ++(-0.4,0) |- (parse.south);
+\end{tikzpicture}
+\caption{Bounded-concurrency batch processing and result aggregation}
+\label{fig:concurrency}
+\end{figure}
+
+\subsection{Thread-Safety Principles}
+The concurrency design follows four principles:
+\begin{enumerate}
+  \item \textbf{Bounded work:} a semaphore limits active item analysis to the
+  configured concurrency value.
+  \item \textbf{Single-owner counters:} only the aggregator updates completed
+  counts and progress totals.
+  \item \textbf{Thread-safe coordination:} cancellation uses an atomic token;
+  event subscriptions use concurrent collections; the bridge outbox is guarded
+  by a dedicated lock.
+  \item \textbf{Failure isolation:} an exception in one item becomes a typed
+  \texttt{NotVerified} result for that item instead of terminating the entire batch.
+\end{enumerate}
+
+\subsection{Verification Strategy}
+Verification combines unit tests, differential tests, integration smoke
+tests, frontend race tests and a real JCEF run. The core module can be tested
+without launching Chromium. The app module is built separately and its
+JavaFX-specific state tests run in the normal Maven test suite. Windows CI
+then launches the packaged JCEF application to exercise the real browser,
+local HTTP host, Java bridge, CSV parser, engine and UI rendering.
+
+% ============================================================
+% 5. IMPLEMENTATION
+% ============================================================
+\section{Implementation}
+\subsection{Module Responsibilities}
+The \texttt{core} module is independent of the desktop toolkit. Its main
+responsibilities are:
+\begin{itemize}
+  \item \texttt{model}: analysis requests, input types, rule hits, verdicts and IPC result shapes.
+  \item \texttt{service}: validation, URL inspection, URL/message rules, scoring and CSV parsing.
+  \item \texttt{engine}: concurrent batch execution, event sink, cancellation token and batch registry.
+  \item \texttt{ai}: optional secondary AI overview and provider transport; it is not the primary classifier.
+\end{itemize}
+
+The \texttt{app} module provides the launchers, \texttt{WebHost},
+\texttt{JcefApp}, JavaFX shell, bridge host implementations and the
+\texttt{Bridge}. The frontend is served from a loopback HTTP origin so that
+browser storage has a stable local origin. The bridge accepts commands such as
+\texttt{analyze\_item}, \texttt{analyze\_csv\_content} and
+\texttt{cancel\_batch}; it sends replies and analysis events back through the
+shim.
+
+\subsection{Input Validation}
+The validator removes a leading byte-order mark and surrounding whitespace,
+rejects empty input, detects whether an untyped value is more likely to be a
+URL or message, and enforces UTF-8 byte-length limits. The maximum accepted
+URL length is 2,048 bytes and the maximum message length is 4,096 bytes.
+Invalid or oversized inputs produce typed errors or \texttt{NotVerified}
+results rather than being treated as clean.
+
+\subsection{Rule-Based Detection and Scoring}
+URL analysis inspects structural signals such as unencrypted HTTP, raw IPv4
+hosts, user information in the authority, deeply nested subdomains, suspicious
+host keywords, punycode, unusually long URLs, known shortening services and
+non-standard ports. Message analysis checks urgency language, suspension
+threats, vague action requests, account/security references and direct
+requests for passwords, PINs, OTPs or verification codes. URLs embedded in
+messages are also parsed and their URL indicators are added with an
+\texttt{embedded\_} prefix.
+
+Each matching rule contributes points. The raw total maps to the final risk
+level using the following thresholds:
+\begin{itemize}
+  \item \textbf{Low:} 0--1 raw points.
+  \item \textbf{Medium:} 2--4 raw points.
+  \item \textbf{High:} 5 or more raw points.
+\end{itemize}
+The displayed score is 12 for a clean input and otherwise
+\(\min(\text{raw points}\times 15,99)\). The score is a presentation value;
+the risk level is derived from the raw points. This distinction is important
+because a displayed score of 12 does not mean that the raw score was 12.
+
+\begin{lstlisting}[caption={Rule-hit aggregation and risk-level thresholds},label={lst:scoring}]
+int rawScore = hits.stream().mapToInt(RuleHit::points).sum();
+int displayScore = rawScore == 0 ? 12 : Math.min(rawScore * 15, 99);
+
+RiskLevel level;
+if (rawScore <= 1) {
+    level = RiskLevel.LOW;
+} else if (rawScore <= 4) {
+    level = RiskLevel.MEDIUM;
+} else {
+    level = RiskLevel.HIGH;
+}
+\end{lstlisting}
+
+The detector is heuristic and explainable: each verdict can include the
+triggered rule identifiers and descriptions. A Low verdict means that the
+configured rules found few or no indicators; it is not a guarantee that a
+resource is harmless. The application therefore presents the verdict as an
+assessment rather than as a cryptographic or reputation-based proof.
+
+\subsection{CSV Batch Input}
+The parser supports a typed format with columns such as
+\texttt{id,input\_type,content} and a plain format where the first column
+contains the input. It recognizes headers, tolerates a leading UTF-8 BOM and
+blank lines, and parses the complete CSV document rather than splitting it
+into physical lines. This is necessary because a quoted field may legally
+contain commas, quotation marks and newline characters.
+
+The parser enforces a 1 MiB file-size limit and a maximum of 5,000 data rows.
+A malformed row is represented as \texttt{NotVerified}; file-level errors such
+as a missing or empty file are reported separately. The row limit is a
+deliberate resource bound, not a silent truncation rule.
+
+\subsection{Concurrent Batch Engine}
+The engine uses Java virtual threads to represent per-item work. The
+semaphore ensures that the number of active analyses does not exceed the
+configured concurrency limit. The completion service returns results as soon
+as each task finishes, so the UI does not have to wait for input order.
+
+\begin{lstlisting}[caption={Core concurrency primitives used by the batch engine},label={lst:engine}]
+Semaphore semaphore = new Semaphore(concurrencyLimit, true);
+ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+CompletionService<ItemResult> completion =
+    new ExecutorCompletionService<>(executor);
+
+// Each submitted task acquires a permit before analysis.
+// The aggregator consumes completion.take() and emits progress.
+\end{lstlisting}
+
+Progress snapshots are throttled to approximately 40 ms. Per-item start and
+completion events are separate from the progress snapshots: an
+\texttt{analysis:item-start} event creates a neutral row, and
+\texttt{analysis:item-done} resolves that same row with its verdict. This
+provides immediate feedback without forcing the interface to rebuild the
+entire result list after every worker finishes.
+
+\subsection{Cancellation and Batch Lifecycle}
+Cancellation is cooperative. The UI sends \texttt{cancel\_batch}; the bridge
+signals a \texttt{CancellationToken}, and workers check it before starting and
+between processing stages. An item that started but was cancelled is marked
+\texttt{NotVerified(BatchCancelled)}. An item that never started is not
+reported as a completed analysis. The terminal batch event reports the number
+of results actually delivered.
+
+The batch identifier combines a timestamp with an atomic sequence, avoiding
+identifier collisions when batches start within the same millisecond. The
+frontend tracks each start request independently. If Clear is pressed before
+the backend returns a batch identifier, cancellation is sent as soon as that
+identifier arrives. Late events from an older batch cannot overwrite a newer
+one. The file-selection generation also invalidates outstanding native-picker
+and \texttt{FileReader} callbacks after Clear.
+
+\subsection{NotVerified Invariant}
+The application never converts an unknown or incomplete result into Low or
+Safe. Invalid CSV rows, malformed inputs, execution failures and cancellation
+use the separate \texttt{NOT\_VERIFIED} state. Pending UI rows are neutral while
+work is active; if the batch closes before a row receives a result, the row is
+settled as NotVerified. This invariant is covered by dedicated core tests and
+the JCEF end-to-end checks.
+
+% ============================================================
+% 6. USER INTERFACE
+% ============================================================
+\section{User Interface}
+\subsection{Dashboard and Single-Input Analysis}
+The dashboard presents the main scan workflow. A user can choose between a
+single input and CSV batch mode. In single mode, the user enters a URL or
+message and starts analysis. The result panel shows the risk level, score,
+selected input, detection reasons and recommended action. A clean assessment
+is visually distinct from a threat assessment, while an unverified result has
+its own state and explanation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth,height=0.34\textheight,keepaspectratio]{screenshot-index.png}
+\caption{Dashboard and single-input analysis interface}
+\label{fig:dashboard}
+\end{figure}
+
+\subsection{History and Settings}
+The application includes a history view for reviewing previous results and a
+settings view for user-facing preferences. The same frontend resources are
+used by the desktop shell; the Java host supplies the bridge and local runtime
+services. The interface is designed to remain usable at different window
+sizes, and the result list uses windowed rendering so a large batch does not
+require every row to remain in the active DOM.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{screenshot-history.png}
+  \caption{Analysis history}
+  \label{fig:history}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{screenshot-settings.png}
+  \caption{Application settings}
+  \label{fig:settings}
+\end{subfigure}
+\caption{Additional application screens}
+\label{fig:additional-ui}
+\end{figure}
+
+\subsection{Batch Progress and Result States}
+During CSV analysis, the interface shows file information, a batch progress
+bar, counts and individual result rows. Rows that have started but have not
+finished are labelled \textit{Analyzing}; they are not coloured or counted as
+Low. When a result arrives, the same row is updated. The user can cancel the
+active batch or clear the current selection. Clear also invalidates pending
+file reads so an old callback cannot unexpectedly start a new batch.
+
+The interface displays four meaningful states: Low, Medium, High and
+NotVerified. NotVerified is not a fourth risk level on the same confidence
+scale; it means the system could not establish a reliable assessment. This
+presentation prevents users from interpreting missing evidence as a safe
+result.
+
+\subsection{Desktop Runtime}
+The packaged launcher starts JCEF/Chromium in a Swing window. A local
+\texttt{WebHost} serves the frontend on a loopback address. The browser and
+Java bridge communicate through \texttt{CefMessageRouter}; the bridge
+delivers ordered, serialized event chunks back to the page. A JavaFX WebView
+shell remains available for compatibility and its separate performance
+harness, but the JCEF launcher is the Chromium desktop runtime evaluated by
+the JCEF CI checks.
+
+% ============================================================
+% 7. RESULTS AND DISCUSSION
+% ============================================================
+\section{Results and Discussion}
+\subsection{Functional Acceptance Dataset}
+The ten-row acceptance dataset produces the expected distribution:
+2 Low, 2 Medium, 4 High and 2 NotVerified. The two NotVerified rows retain
+\texttt{riskLevel=NotVerified}, \texttt{state=NOT\_VERIFIED} and a null score;
+they do not become Low or Safe.
+
+\begin{table}[H]
+\centering
+\caption{Ten-row acceptance dataset result distribution}
+\label{tab:dataset}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Verdict} & \textbf{Rows} & \textbf{Meaning}\\
+\midrule
+Low & 2 & Few or no configured rule indicators\\
+Medium & 2 & Moderate cumulative rule points\\
+High & 4 & Strong cumulative rule indicators\\
+NotVerified & 2 & No reliable verdict could be produced\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Automated Test Results}
+The final verified CI run used commit
+\texttt{27b2bbc9f63d497b5c117e7b33af47542abbd8be}. The core suite reported
+56 passing tests across 13 JUnit suites. The app suite reported 10 passing
+tests, including window-state and batch-identifier checks. Three frontend
+adapter race tests passed under Node.js 22. The full multi-module Maven
+verification completed successfully.
+
+\begin{table}[H]
+\centering
+\caption{Automated verification summary}
+\label{tab:tests}
+\begin{tabularx}{\textwidth}{p{0.34\textwidth}p{0.17\textwidth}Y}
+\toprule
+\textbf{Verification} & \textbf{Result} & \textbf{Coverage}\\
+\midrule
+Core JUnit tests & 56/56 pass & Rules, validation, CSV, engine, invariants and concurrency.\\
+App JUnit tests & 10/10 pass & Window state and unique batch identifiers.\\
+Frontend adapter tests & 3/3 pass & Pending cancellation, old/new batch overlap and terminal-before-start ordering.\\
+Differential parity & 562/562 match & Java results compared with Rust IPC goldens on 15 fields.\\
+Full Maven reactor & BUILD SUCCESS & Both modules compile and verify together.\\
+JCEF batch E2E & PASS & Real file input, FileReader, bridge, engine, event stream and 10 rendered rows.\\
+JCEF performance & PASS & 500-row workflow, progress, virtual list and scroll measurements.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Differential and Concurrency Verification}
+The differential test compares 562 inputs against the Rust reference output:
+the ten-row acceptance dataset, 500 stress rows and 52 hand-written edge
+cases. Fifteen IPC fields are compared exactly; only the measured
+\texttt{durationMs} field is excluded. This provides evidence that the Java
+port preserves the reference rule and result contract across URLs, messages,
+Unicode/IDN, IP hosts, ports, shorteners, malformed input and embedded links.
+
+Concurrency tests verify that the configured limit is respected while real
+parallelism occurs, a throwing analyzer is isolated as NotVerified, each
+item-start precedes its item-done event, and batch-done is the final event.
+Additional correctness tests cover batch sizes of 1, 100, 1,000 and 5,000
+under concurrency limits 1, 8 and 32. These are correctness/regression tests,
+not raw throughput benchmarks.
+
+\subsection{Real JCEF End-to-End Test}
+Windows CI launches the packaged JCEF application and selects the bundled
+CSV through the actual HTML file input using Chromium's File and DataTransfer
+APIs. The test exercises the page change handler, FileReader, JavaScript
+adapter, Java bridge, CSV parser, concurrent engine and rendered result list.
+It verifies ten item-start and ten item-done events, unique identifiers,
+start-before-done ordering, final progress of 10/10, the expected risk
+distribution and ten visible logical result rows. A second synthetic file
+selection followed immediately by Clear confirms that the stale FileReader
+does not start analysis.
+
+\subsection{JCEF Performance Measurement}
+The JCEF benchmark uses the 500-row stress fixture and the shared UI
+performance harness inside Chromium. The measured run completed the batch and
+UI update in 4,015 ms, equivalent to 124.53 end-to-end rows per second.
+Streaming frame average was 15.63 ms, with no frames above 32 ms. Scroll frame
+average was 15.60 ms, also with no frames above 32 ms. The page-ready time was
+1,226 ms with the CEF runtime already initialized by the preceding smoke test.
+
+The logical result list contained 500 rows while the active DOM contained five
+rows at completion and fourteen during the measured scroll window. Look and
+ARIA checks passed for rows 0, 1, 250 and 499. The benchmark recorded no page
+navigation and no JavaScript diagnostic errors. The JSON report is archived
+with the CI run. These measurements describe one Windows CI environment and
+must not be interpreted as a guarantee for every end-user machine.
+
+\begin{table}[H]
+\centering
+\caption{JCEF performance baseline from the verified Windows CI run}
+\label{tab:perf}
+\begin{tabularx}{\textwidth}{Y r}
+\toprule
+\textbf{Metric} & \textbf{Measured value}\\
+\midrule
+500-row batch and UI completion & 4,015 ms\\
+End-to-end throughput & 124.53 rows/s\\
+Streaming frame average & 15.63 ms\\
+Streaming frames above 32 ms & 0\\
+Scroll frame average & 15.60 ms\\
+Scroll frames above 32 ms & 0\\
+Logical rows / active DOM rows at completion & 500 / 5\\
+Active DOM rows during scrolling & 14\\
+Warm page-ready time & 1,226 ms\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Challenges and Solutions}
+Several defects were identified and corrected during regression hardening:
+\begin{itemize}
+  \item \textbf{Credential-request coverage:} direct requests for passwords,
+  PINs, OTPs and verification codes were not sufficiently represented.
+  A dedicated high-risk rule and focused tests were added.
+  \item \textbf{Quoted multiline CSV:} splitting a CSV file by physical lines
+  broke valid quoted fields. The parser now processes the complete document
+  and has multiline regression tests.
+  \item \textbf{Batch lifecycle:} exceptional termination and application
+  shutdown could leave workers or terminal events in an inconsistent state.
+  The engine and bridge now cancel owned work and provide a terminal event.
+  \item \textbf{Frontend cancellation races:} Clear could occur before a
+  batch identifier or FileReader result was available. Pending requests,
+  generation invalidation and stale-event filtering now cover these races.
+  \item \textbf{Per-item visibility:} the backend emitted item-start events
+  but the page did not consume them. The dashboard now displays a neutral
+  Analyzing row and resolves it when the result arrives.
+\end{itemize}
+
+\subsection{Limitations}
+The detector is heuristic and cannot guarantee that every malicious input will
+be identified. The optional AI provider was not tested against a real external
+API key in this verification cycle; its transport failure paths are covered
+with fake transports. The full interface was not subjected to a manual visual
+review of every page in this cycle, although dashboard, history and settings
+screenshots are included.
+
+The JCEF command line currently includes the Chromium \texttt{--no-sandbox}
+flag. This configuration should receive a dedicated deployment security
+review before distributing the application beyond a controlled course
+environment. The reported JCEF throughput is an end-to-end UI measurement
+from one CI run, not a core-only benchmark. JavaFX and JCEF results were
+captured on different machines/dates and are not a controlled A/B comparison.
+
+% ============================================================
+% 8. CONCLUSION AND FUTURE WORK
+% ============================================================
+\section{Conclusion and Future Work}
+The project delivered a desktop threat-detection application that supports
+single URL/message analysis and CSV batch processing. The rule-based engine
+uses explainable indicators and cumulative scoring, while keeping
+NotVerified separate from Low and Safe. The modular design separates the
+analysis core from the desktop host and browser interface.
+
+The concurrency implementation uses virtual threads, a fair semaphore,
+completion-order aggregation, cooperative cancellation and explicit event
+delivery. The user interface remains responsive during batch execution and
+shows per-item progress. Regression work strengthened CSV parsing, credential
+request detection, batch identifiers, application shutdown and frontend
+cancellation races.
+
+The final verification combines 56 core tests, 10 app tests, three frontend
+adapter tests, 562 differential parity cases, a real JCEF batch end-to-end
+test and a 500-row JCEF performance run. The measured Windows CI baseline was
+124.53 end-to-end rows per second for the selected workload. These results
+provide evidence that the two-sprint implementation is functionally complete
+within the tested scope.
+
+Future work should focus on:
+\begin{enumerate}
+  \item Repeat the JCEF benchmark on representative target hardware and across
+  multiple runs before defining performance service-level thresholds.
+  \item Review and, where supported by the packaged CEF distribution, enable
+  an appropriate Chromium sandbox configuration.
+  \item Perform a manual accessibility and visual review of all application
+  pages at multiple window sizes and display scaling settings.
+  \item Test the optional AI integration against a real provider configuration
+  without making it a dependency of the local rule-based verdict.
+  \item Expand the heuristic rule corpus using reviewed test cases and measure
+  false-positive and false-negative behaviour.
+\end{enumerate}
+
+% This label is used by the CI report-length check. The main section starts
+% at Arabic page 1, so the final page reference is the main-content page count.
+\label{main-end}
+
+% ============================================================
+% 9. REFERENCES
+% ============================================================
+\clearpage
+\section{References}
+\begin{thebibliography}{99}
+\bibitem{java22}
+Oracle, \emph{Java SE 22 Documentation}.
+\url{https://docs.oracle.com/en/java/javase/22/}
+
+\bibitem{concurrency}
+Oracle, \emph{Java Concurrency Utilities}.
+\url{https://docs.oracle.com/en/java/javase/22/docs/api/java.base/java/util/concurrent/package-summary.html}
+
+\bibitem{maven}
+Apache Software Foundation, \emph{Maven Documentation}.
+\url{https://maven.apache.org/guides/}
+
+\bibitem{junit}
+JUnit Team, \emph{JUnit 5 User Guide}.
+\url{https://junit.org/junit5/docs/current/user-guide/}
+
+\bibitem{commonscsv}
+Apache Software Foundation, \emph{Apache Commons CSV User Guide}.
+\url{https://commons.apache.org/proper/commons-csv/}
+
+\bibitem{jcef}
+Java Chromium Embedded Framework, \emph{JCEF Project}.
+\url{https://github.com/chromiumembedded/java-cef}
+
+\bibitem{chromium}
+The Chromium Authors, \emph{Chromium Embedded Framework}.
+\url{https://bitbucket.org/chromiumembedded/cef}
+
+\bibitem{githubactions}
+GitHub, \emph{GitHub Actions Documentation}.
+\url{https://docs.github.com/actions}
+
+\bibitem{projectdocs}
+Threat Detector project documentation, including the concurrency architecture,
+IPC contract, test matrix, performance report and implementation log.
+Repository: \url{https://github.com/Abdellah2125/JCEF-Refactored}
+\end{thebibliography}
+
+\end{document}
