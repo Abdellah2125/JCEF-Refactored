@@ -1,8 +1,8 @@
 # Progress
 
-Living project memory for the Java/JavaFX port. Newest entries first.
+Living project memory for the Java desktop application (JavaFX WebView + JCEF/Chromium). Newest entries first.
 
-## Status: Sprint 01/02 implementation complete; regression fixes and JCEF CI verified
+## Status: Sprint 01/02 implementation and JCEF CI/performance verification complete
 
 - Source of truth: `C:\Users\ASUS Vivo\Desktop\DAC_Tauri` (read-only).
 - Product UI copied from `DAC_Tauri\src` into `app\src\main\resources\web`.
@@ -20,8 +20,30 @@ Living project memory for the Java/JavaFX port. Newest entries first.
   "Analyzing" rows that resolve in place; leftover rows settle as NotVerified.
 - Real Windows JCEF E2E: **PASS**; actual file input → FileReader → Java bridge →
   batch engine → 10 rendered rows; Clear-during-read regression also passes.
+- Real JCEF 500-row benchmark: **PASS**; 4,015 ms, 124.53 end-to-end rows/s,
+  0 frames over 32 ms in streaming and scroll phases; 500 logical rows rendered.
 
 ## Phase log
+
+### Phase 7 - JCEF / Chromium performance benchmark (2026-12-04)
+
+- Added `--perf-jcef`, reusing the 500-row workload and performance phases from
+  the JavaFX harness but executing them inside the actual JCEF Chromium runtime.
+- The JCEF report is returned through `CefMessageRouter`, tagged with runtime,
+  user agent, viewport and process-to-page-ready time, and written to
+  `jcef-perf-report.json`.
+- Assertions require no navigation, all 500 item-done events, 500 logical rows,
+  and correct virtual-list look/ARIA checks for rows 0, 1, 250 and 499.
+- Windows CI run `47442237212`, commit
+  `27b2bbc9f63d497b5c117e7b33af47542abbd8be`: core 56/56, app 10/10, frontend
+  adapter 3/3, full Maven verification success, JCEF 10-row E2E pass, and JCEF
+  500-row performance pass.
+- Measured warm-runtime page ready 1,226 ms; 500-row batch/UI completion 4,015 ms
+  (124.53 end-to-end rows/s); average streaming frame 15.63 ms; zero frames over
+  32 ms; scroll average 15.60 ms; zero frames over 32 ms. No diagnostic JS errors.
+- Archived report artifact: `jcef-verification-and-performance-reports`, ID
+  `15897752520`. Full details and the non-comparable JavaFX baseline caveat are
+  recorded in `PERF_REPORT.md`.
 
 ### Phase 6 - CSV startup/cancellation races and real JCEF verification (2026-12-04)
 
@@ -154,14 +176,15 @@ Living project memory for the Java/JavaFX port. Newest entries first.
 run-checks.bat        :: mvn clean verify + smoke + compat; ends CHECKS PASSED
 build-release.bat     :: dist\ThreatDetector.jar
 run-dev.bat           :: build and launch with console output
-java -jar app\target\threat-detector-java-1.0.0-all.jar --perf
+java -jar app\target\threat-detector-java-1.0.0-all.jar --perf          :: JavaFX WebView benchmark
+java -jar app\target\threat-detector-java-1.0.0-all.jar --perf-jcef     :: JCEF/Chromium benchmark
 java -jar app\target\threat-detector-java-1.0.0-all.jar --theme-debug
 ```
 
 ## Evidence
 
-- `docs/ai/TEST_MATRIX.md` - G1-G6 detail, Rust-to-JUnit mapping, frontend race
-  tests, and JCEF Windows E2E evidence.
+- `docs/ai/TEST_MATRIX.md` - G1-G7 detail, Rust-to-JUnit mapping, frontend race
+  tests, JCEF E2E, and Chromium performance evidence.
 - `docs/ai/evidence/checks.log` - last full gate output.
 - `docs/ai/evidence/smoke-test-report.json` - last smoke report.
 - `docs/ai/evidence/compat-report.json` - last WebView audit.
