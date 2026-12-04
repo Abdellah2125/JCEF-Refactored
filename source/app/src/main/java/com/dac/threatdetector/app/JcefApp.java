@@ -266,8 +266,6 @@ public final class JcefApp {
                     } else if (verifyCsv != null) {
                         runBatchVerification(browser, verifyCsv, mapper);
                     } else if (perfCsv != null) {
-                        frame.toFront();
-                        frame.requestFocus();
                         runJcefPerformance(browser, perfCsv, mapper);
                     }
                 }
