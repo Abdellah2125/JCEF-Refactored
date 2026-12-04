@@ -91,3 +91,38 @@ jobs:
             jcef-batch-report.json
             jcef-perf-report.json
           if-no-files-found: warn
+
+  report-pdf:
+    name: Compile course project report (LaTeX)
+    runs-on: ubuntu-latest
+    needs: [full-build, jcef-batch-smoke]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install LaTeX toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y latexmk texlive-latex-extra poppler-utils
+      - name: Compile report and enforce page limit
+        working-directory: source/docs/jcef/report
+        shell: bash
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error report.tex
+          MAIN_PAGES=$(grep -oE 'REPORT_MAIN_PAGES=[0-9]+' report.log | tail -n 1 | cut -d= -f2)
+          if [ -z "$MAIN_PAGES" ]; then
+            echo "Could not determine main-content page count"
+            exit 1
+          fi
+          echo "Main content pages: $MAIN_PAGES"
+          if [ "$MAIN_PAGES" -lt 12 ] || [ "$MAIN_PAGES" -gt 15 ]; then
+            echo "Main content must be between 12 and 15 pages"
+            exit 1
+          fi
+          pdfinfo report.pdf
+      - name: Upload final course project report
+        uses: actions/upload-artifact@v4
+        with:
+          name: course-project-report-pdf
+          path: source/docs/jcef/report/report.pdf
+          if-no-files-found: error
