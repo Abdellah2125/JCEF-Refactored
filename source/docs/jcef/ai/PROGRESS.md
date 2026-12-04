@@ -2,7 +2,7 @@
 
 Living project memory for the Java/JavaFX port. Newest entries first.
 
-## Status: complete + window/theme/perf fixes, G1-G5 pass
+## Status: Sprint 01/02 implementation complete; regression fixes and CI verified
 
 - Source of truth: `C:\Users\ASUS Vivo\Desktop\DAC_Tauri` (read-only).
 - Product UI copied from `DAC_Tauri\src` into `app\src\main\resources\web`.
@@ -19,6 +19,27 @@ Living project memory for the Java/JavaFX port. Newest entries first.
   "Analyzing" rows that resolve in place; leftover rows settle as NotVerified.
 
 ## Phase log
+
+### Phase 4 - regression hardening and CI verification (2026-12-04)
+
+- Added direct credential-request message detection and dedicated tests for
+  password, OTP, and PIN requests.
+- Changed CSV parsing to process the complete document so quoted multiline
+  fields remain valid; added typed/plain multiline regression cases.
+- Hardened exceptional batch termination: the engine emits one terminal event,
+  cancels owned worker tasks, and tests verify analyzer interruption.
+- Added `BatchRegistry.cancelAll()` coverage and shutdown cancellation in
+  `Bridge.close()`; stale batch events and cancelled UI completion wording
+  were also corrected.
+- Added a varying-size correctness regression for 1, 100, 1,000, and 5,000
+  inputs under concurrency limits 1, 8, and 32. This is not a performance
+  throughput benchmark.
+- Latest source regression commit `83003fe34898b85612db94ee35ab3be90cab7bc7`
+  passed Core tests and full multi-module Maven verification. The follow-up
+  documentation commits `beaaf3d7a107a5210415960e1c29767011de2be4` and
+  `58cdd74689686f8c5512d8cacf953176d4172750` also passed both CI jobs.
+- JCEF end-to-end UI verification has not been automated by this CI workflow;
+  see `TEST_MATRIX.md` for the exact verification boundary.
 
 ### Phase 3 - Sprint 01/02 completion (2026-12-04)
 
