@@ -13,10 +13,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class EngineTest {
@@ -121,6 +123,42 @@ class EngineTest {
             }
         } finally {
             executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void interruptedAggregatorStillEmitsTerminalBatchEvent() throws Exception {
+        RecordingSink sink = new RecordingSink();
+        CancellationToken token = new CancellationToken();
+        CountDownLatch analyzerStarted = new CountDownLatch(1);
+        CountDownLatch releaseAnalyzer = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+
+        Thread aggregator = new Thread(() -> {
+            try {
+                Engine.runBatch(makeItems(5), sink, token, 1, 0, request -> {
+                    analyzerStarted.countDown();
+                    releaseAnalyzer.await();
+                    return Engine.analyzeItem(request);
+                });
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+
+        aggregator.start();
+        try {
+            assertTrue(analyzerStarted.await(5, TimeUnit.SECONDS),
+                    "analyzer must start before interrupting the aggregator");
+            aggregator.interrupt();
+            aggregator.join(5000);
+
+            assertTrue(!aggregator.isAlive(), "interrupted aggregator must terminate");
+            assertTrue(failure.get() instanceof com.dac.threatdetector.core.error.ThreatException);
+            assertEquals(List.of(0), sink.batches,
+                    "exceptional termination must still emit one terminal batch event");
+        } finally {
+            releaseAnalyzer.countDown();
         }
     }
 
