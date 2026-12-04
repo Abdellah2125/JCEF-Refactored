@@ -87,6 +87,34 @@ class EngineTest {
     }
 
     @Test
+    void varyingBatchSizesAndConcurrencyPreserveEveryResult() throws Exception {
+        int[][] scenarios = {
+                {1, 1}, {100, 1}, {100, 8},
+                {1000, 1}, {1000, 8}, {1000, 32},
+                {5000, 1}, {5000, 8}, {5000, 32}
+        };
+
+        for (int[] scenario : scenarios) {
+            int size = scenario[0];
+            int concurrency = scenario[1];
+            RecordingSink sink = new RecordingSink();
+
+            List<ItemResult> results = Engine.runBatch(
+                    makeItems(size), sink, new CancellationToken(), concurrency, 0);
+
+            assertEquals(size, results.size(),
+                    "all results must be returned for size=" + size + ", concurrency=" + concurrency);
+            assertEquals(size, sink.results.size(),
+                    "all item-done events must be delivered for size=" + size
+                            + ", concurrency=" + concurrency);
+            assertEquals(List.of(size), sink.batches,
+                    "one terminal event must report the full result count");
+            assertEquals(size, results.stream().map(ItemResult::id).distinct().count(),
+                    "result IDs must remain unique");
+        }
+    }
+
+    @Test
     void preCancelledBatchStartsNothing() throws Exception {
         RecordingSink sink = new RecordingSink();
         CancellationToken token = new CancellationToken();
