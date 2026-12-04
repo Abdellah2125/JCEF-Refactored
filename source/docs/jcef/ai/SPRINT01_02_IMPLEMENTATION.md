@@ -53,7 +53,7 @@
 | تصحيح التزامن والأداء | مكتمل | `PERF_REPORT.md` + اختبارات `EngineConcurrencyTest` |
 | مؤشر تقدم لحظي لكل عنصر | **مكتمل الآن** | `analysis:item-start` → صف Analyzing → `item-done` |
 | إلغاء غير حاجز | مكتمل | `CancellationToken` + إلغاء بدء الدفعة قبل وصول `batchId` + إبطال FileReader/Picker عند Clear |
-| تقرير المشروع | **مكتمل ومُجمّع** | `report/report.tex`؛ PDF من 20 صفحة إجمالاً، منها 14 صفحة للمحتوى الرئيسي (ضمن شرط 12–15)، ومرفق في GitHub Actions artifact `course-project-report-pdf` ضمن run `47445129268` |
+| تقرير المشروع | **مكتمل ومُجمّع** | `report/report.tex`؛ PDF من 20 صفحة إجمالاً، منها 14 صفحة للمحتوى الرئيسي (ضمن شرط 12–15)، ومرفق في GitHub Actions artifact `course-project-report-pdf` ضمن run `47447115065` |
 
 ---
 
@@ -242,7 +242,7 @@ run-checks.bat
 المحلل الخام وحده. ونتائج JavaFX القديمة مأخوذة على جهاز وتاريخ مختلفين، لذلك
 لا تُستخدم لإعلان تفوق Chromium في مقارنة A/B مباشرة. التشغيلات الأربعة:
 `47442237212`, `47443723751`, `47443897361`, `47444417532`. التقرير التفصيلي
-في `PERF_REPORT.md`، وآخر تقارير JCEF محفوظة في CI artifact `15899328230`.
+في `PERF_REPORT.md`، وآخر تقارير JCEF محفوظة في CI artifact `15901195519`.
 
 ### 5.3 اختبارات التزامن ذات الصلة
 
