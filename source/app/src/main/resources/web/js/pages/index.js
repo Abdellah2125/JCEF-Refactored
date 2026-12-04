@@ -1253,7 +1253,9 @@
     aiStartForBatch(total);
     if (batchTallyEl) { batchTallyEl.textContent = ''; }
     renderTally(counts);
-    $('batch-meta').textContent = total + ' entries analyzed';
+    $('batch-meta').textContent = cancelRequested
+      ? total + ' entries analyzed before cancellation'
+      : total + ' entries analyzed';
     renderBatchRows();
     setState('batch');
     /* progress bar hit 100%: bring the verdict card into view (same double-rAF
@@ -1263,7 +1265,8 @@
         panel.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
       });
     });
-    announce('Batch complete — ' + counts.high + ' high risk, ' + counts.medium + ' medium risk results found');
+    announce((cancelRequested ? 'Batch cancelled — ' : 'Batch complete — ')
+      + counts.high + ' high risk, ' + counts.medium + ' medium risk results found');
   }
 
   /* ============ BATCH ROWS (T2b): one compact verdict per CSV row ============
