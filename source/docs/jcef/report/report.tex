@@ -756,15 +756,15 @@ cancellation races.
 
 The final verification combines 56 core tests, 10 app tests, three frontend
 adapter tests, 562 differential parity cases, a real JCEF batch end-to-end
-test and a 500-row JCEF performance run. The measured Windows CI baseline was
-124.53 end-to-end rows per second for the selected workload. These results
+test and four 500-row JCEF performance runs. The mean Windows CI throughput was
+124.75 end-to-end rows per second for the selected workload. These results
 provide evidence that the two-sprint implementation is functionally complete
 within the tested scope.
 
 Future work should focus on:
 \begin{enumerate}
-  \item Repeat the JCEF benchmark on representative target hardware and across
-  multiple runs before defining performance service-level thresholds.
+  \item Repeat the JCEF benchmark on representative target hardware and with
+  larger workloads before defining performance service-level thresholds.
   \item Review and, where supported by the packaged CEF distribution, enable
   an appropriate Chromium sandbox configuration.
   \item Perform a manual accessibility and visual review of all application
