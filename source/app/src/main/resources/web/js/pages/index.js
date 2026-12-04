@@ -993,7 +993,10 @@
     }
   }
   function isStaleBatchEvent(p) {
-    return !!(p && p.batchId && activeBatchId && String(p.batchId) !== activeBatchId);
+    /* A tagged event cannot belong to the new run until its start reply has
+       supplied that run's id. Drop tagged stragglers during this brief window
+       as well as events whose id belongs to a different batch. */
+    return !!(p && p.batchId && (!activeBatchId || String(p.batchId) !== activeBatchId));
   }
   function batchStartFailed(err) {
     batchActive = false;
