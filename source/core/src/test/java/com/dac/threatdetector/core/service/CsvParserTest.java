@@ -73,15 +73,15 @@ class CsvParserTest {
 
     @Test
     void typedDialectPreservesQuotedMultilineMessageFields() throws Exception {
-        String text = "id,input_type,content\\r\\n"
-                + "1,MESSAGE,\"Please verify your account\\r\\n"
-                + "and never share your password.\"\\r\\n"
-                + "2,URL,https://example.com\\r\\n";
+        String text = "id,input_type,content\r\n"
+                + "1,MESSAGE,\"Please verify your account\r\n"
+                + "and never share your password.\"\r\n"
+                + "2,URL,https://example.com\r\n";
 
         List<CsvRowItem> items = CsvParser.parseCsvText("multiline.csv", text);
 
         assertEquals(2, items.size());
-        assertEquals("Please verify your account\\r\\nand never share your password.",
+        assertEquals("Please verify your account\r\nand never share your password.",
                 items.get(0).content());
         assertEquals(2, items.get(0).rowIndex());
         assertEquals(InputType.MESSAGE, items.get(0).inputType());
@@ -91,13 +91,13 @@ class CsvParserTest {
 
     @Test
     void plainDialectPreservesQuotedMultilineFirstColumn() throws Exception {
-        String text = "input,label\\r\\n"
-                + "\"First line\\r\\nsecond line\",note\\r\\n";
+        String text = "input,label\r\n"
+                + "\"First line\r\nsecond line\",note\r\n";
 
         List<CsvRowItem> items = CsvParser.parseCsvText("plain-multiline.csv", text);
 
         assertEquals(1, items.size());
-        assertEquals("First line\\r\\nsecond line", items.get(0).content());
+        assertEquals("First line\r\nsecond line", items.get(0).content());
         assertEquals(InputType.MESSAGE, items.get(0).inputType());
     }
 
