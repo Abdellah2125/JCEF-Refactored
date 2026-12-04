@@ -524,6 +524,9 @@ public final class Bridge implements AutoCloseable {
 
     @Override
     public void close() {
+        // Signal active batch engines before interrupting bridge workers.
+        // Each engine owns a separate executor for its item-analysis tasks.
+        registry.cancelAll();
         workers.shutdownNow();
     }
 
