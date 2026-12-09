@@ -172,6 +172,9 @@ public final class Bridge implements AutoCloseable {
                 case "analyze_csv" -> analyzeCsv(callId, args);
                 case "analyze_csv_content" -> analyzeCsvContent(callId, args);
                 case "cancel_batch" -> cancelBatch(callId, args);
+            case "pause_batch" -> pauseBatch(callId, args);
+            case "resume_batch" -> resumeBatch(callId, args);
+            case "cancel_item" -> cancelItem(callId, args);
                 case "pick_csv" -> pickCsv(callId);
                 case "get_system_theme" -> systemTheme(callId);
                 case "ai_get_status" -> aiGetStatus(callId);
@@ -256,16 +259,19 @@ public final class Bridge implements AutoCloseable {
         resolve(callId, new BatchStartInfo(batchId, items.size()));
         Sink sink = new Sink(batchId);
         try {
+            final String activeBatchId = batchId;
             workers.submit(() -> {
                 try {
-                    Engine.runBatch(items, sink, token, limit, duration);
+                    Engine.runBatch(items, sink, token, limit, duration,
+                            itemId -> registry.isItemCancelled(activeBatchId, itemId),
+                            () -> registry.isPaused(activeBatchId));
                 } catch (Throwable error) {
-                    LOG.log(Level.WARNING, "Batch " + batchId + " failed", error);
+                    LOG.log(Level.WARNING, "Batch " + activeBatchId + " failed", error);
                     // A terminal event is required even when the engine exits
                     // exceptionally; the UI can then settle any remaining rows.
                     sink.ensureBatchDone();
                 } finally {
-                    registry.remove(batchId);
+                    registry.remove(activeBatchId);
                 }
             });
         } catch (RejectedExecutionException closing) {
@@ -277,6 +283,20 @@ public final class Bridge implements AutoCloseable {
 
     private void cancelBatch(String callId, JsonNode args) {
         resolve(callId, registry.cancel(requireText(args, "batchId")));
+    }
+
+    private void pauseBatch(String callId, JsonNode args) {
+        resolve(callId, registry.pause(requireText(args, "batchId")));
+    }
+
+    private void resumeBatch(String callId, JsonNode args) {
+        resolve(callId, registry.resume(requireText(args, "batchId")));
+    }
+
+    private void cancelItem(String callId, JsonNode args) {
+        String batchId = requireText(args, "batchId");
+        String itemId = requireText(args, "itemId");
+        resolve(callId, registry.cancelItem(batchId, itemId));
     }
 
     private void pickCsv(String callId) {
@@ -588,3 +608,6 @@ public final class Bridge implements AutoCloseable {
         }
     }
 }
+
+
+

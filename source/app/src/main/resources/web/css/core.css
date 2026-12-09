@@ -1831,7 +1831,8 @@ html[data-motion="reduced"] .seg__opt {
     position: relative;
 }
 
-.result-panel .result-states > * {
+/* animate only the active result state; inactive stacked states stay hidden */
+.result-panel .result-state.is-active {
     animation: state-in var(--dur-in) var(--ease-out);
 }
 

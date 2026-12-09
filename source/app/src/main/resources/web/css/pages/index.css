@@ -334,6 +334,19 @@
     margin-top: var(--space-3);
 }
 
+.dash-batch-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    margin-top: var(--space-2);
+}
+.dash-batch-actions[hidden] { display: none !important; }
+.dash-batch-actions-hint {
+    font-size: 12px;
+    line-height: 1.4;
+}
+
 .dash-callout {
     margin-top: var(--space-3);
 }
@@ -450,6 +463,64 @@
 
 .dash-batch-inner {
     overflow: hidden;
+    min-width: 0;
+}
+
+/* Batch responsiveness / overflow guard (large CSVs like 80+ rows). */
+#result-panel,
+.result-states,
+.result-state,
+#batch-list,
+.batch-list,
+.dash-batch-inner {
+    min-width: 0;
+    max-width: 100%;
+}
+.batch-row {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.batch-row-main,
+.batch-row-top,
+.batch-row-sub,
+.batch-row-input {
+    min-width: 0;
+}
+.batch-row-input {
+    overflow-wrap: anywhere;
+}
+.batch-head-left,
+.batch-head-left .muted,
+.batch-head-left h3,
+#batch-meta {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.verdict-card .result-state {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+.verdict-card .result-states {
+    min-width: 0;
+    max-width: 100%;
+}
+@media (max-width: 720px) {
+    .batch-row {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+    .batch-row-ind {
+        order: 2;
+    }
+    .batch-row-open {
+        order: 3;
+        margin-left: auto;
+    }
+    .batch-row-main {
+        flex-basis: 100%;
+        order: 1;
+    }
 }
 
 /* [T2b] batch rows — scrollable per-row verdict list, one row per CSV entry in
@@ -1927,4 +1998,17 @@ html[data-motion="reduced"] .batch-pending-ring .pending-arc,
 .batch-row.is-pending .batch-row-open,
 .batch-row-open[hidden] {
     display: none;
+}
+
+/* Per-item / single-scan cancellation controls */
+.dash-scan-cancel-row {
+    margin-top: var(--space-4);
+    display: flex;
+    justify-content: center;
+}
+.batch-row .batch-row-open.batch-row-cancel {
+    color: var(--muted);
+}
+.batch-row .batch-row-open.batch-row-cancel:hover {
+    color: var(--text);
 }

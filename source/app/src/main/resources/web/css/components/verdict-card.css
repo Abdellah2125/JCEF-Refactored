@@ -136,36 +136,30 @@ html[data-motion="reduced"] .verdict-card::after {
 .verdict-card .result-states {
     position: relative;
     min-height: 220px;
-    transition: height var(--dur-in) var(--ease-out);
 }
 
+/* States are mutually exclusive. Inactive states are fully removed from layout
+   so large batch content can never overflow into following sections. */
 .verdict-card .result-state {
-    position: absolute;
-    top: 0;
-    left: 0;
+    display: none;
     width: 100%;
     padding: var(--space-4) var(--space-5);
-    opacity: 0;
-    visibility: hidden;
-    transition:
-        opacity var(--dur-in) var(--ease-out),
-        visibility 0s linear var(--dur-in);
+    box-sizing: border-box;
+    max-width: 100%;
 }
 
 /* [D1] Idle text floats mid-panel: the state spans the wrapper's full used
    height (top:0+bottom:0 — percentage heights don't resolve against the
    wrapper's auto+min-height) and centers its content vertically. */
-.verdict-card .state-idle {
-    bottom: 0;
+.verdict-card .state-idle.is-active {
     display: flex;
+    min-height: 220px;
     flex-direction: column;
     justify-content: center;
 }
 
 .verdict-card .result-state.is-active {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity var(--dur-in) var(--ease-out);
+    display: block;
 }
 
 .verdict-card .dash-c {

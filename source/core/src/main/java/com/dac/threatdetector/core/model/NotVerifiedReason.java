@@ -51,6 +51,10 @@ public sealed interface NotVerifiedReason {
         public String message() { return "Batch processing was cancelled"; }
     }
 
+    record ItemCancelled() implements NotVerifiedReason {
+        public String message() { return "Analysis was cancelled for this item"; }
+    }
+
     record ExecutionPanicked(String details) implements NotVerifiedReason {
         public String message() { return "Analysis task panicked: " + details; }
         public String debugKind() { return "ExecutionPanicked(\"" + details + "\")"; }

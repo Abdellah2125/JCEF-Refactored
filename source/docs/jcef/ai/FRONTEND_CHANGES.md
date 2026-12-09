@@ -1,4 +1,4 @@
-# Front-end changes
+﻿# Front-end changes
 
 Source: `C:\Users\ASUS Vivo\Desktop\DAC_Tauri\src` (read-only reference).
 Destination: `app\src\main\resources\web`.
@@ -159,7 +159,7 @@ DOM ids the markup did not have. The AI UI is now the DAC_Tauri version:
   scrolled rows with `padding-top` on the scroll box. With the global
   `box-sizing:border-box`, that padding counts toward the list's own height
   and defeats `max-height:21em`, so scrolling a long batch grew the list
-  (e.g. 336 px → 2061 px) and the absolutely positioned batch state spilled
+  (e.g. 336 px â†’ 2061 px) and the absolutely positioned batch state spilled
   past the result card; the page then scrolled instead of the list, which is
   the slow/janky scroll users saw. The offset is now a `margin-top` on the
   first rendered row, which stays inside the scroll content and never changes
@@ -223,3 +223,8 @@ progress missing.
 Verified with `mvn -q clean verify` (56 tests, 13 suites, 0 failures) and
 `run-checks.bat` (`CHECKS PASSED`; smoke 10 rows, 2 Low / 2 Medium / 4 High /
 2 NotVerified).
+## 2026-12-09: per-item and single-input cancellation
+
+- Added per-row Cancel control for pending CSV batch rows; cancelled rows become NotVerified (ItemCancelled) and are not scored as Low/Safe. Late results for a locally-cancelled row are ignored.
+- Added Cancel scan for single-input scanning (non-blocking; invalidates the in-flight run and shows NotVerified cancelled result).
+- Kept existing batch/group Clear-cancel behavior. Added cancelBatchItem bridge/service wiring.

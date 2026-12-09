@@ -1,4 +1,4 @@
-# Test matrix and gate evidence
+﻿# Test matrix and gate evidence
 
 Latest complete CI gate: 2026-12-04, commit `646aaf1471451ebc72f71538522884b199c8f177`, Temurin Java 22.0.2. Core tests: **56 passed**; app tests: **10 passed**; frontend adapter tests: **3 passed**; JCEF Windows batch E2E and performance: **PASS**; full multi-module Maven verification: **BUILD SUCCESS**; final report PDF: **PASS (14 main pages)**. Status: **G1-G8 PASS**.
 
@@ -298,3 +298,8 @@ Runs `mvn clean verify`, the JavaFX WebView smoke test, and the compatibility
 audit. The separate Windows CI job runs the real JCEF batch E2E and 500-row
 performance benchmark.
 Expected local gate last line: `CHECKS PASSED`.
+## 2026-12-09 per-item cancellation (local addendum)
+- Core: EngineConcurrencyTest.cancelledItemBecomesNotVerifiedWithoutStoppingBatch - PASS (cancelled item -> NotVerified(ItemCancelled), others complete).
+- Gate: run-checks.bat (Java 22.0.2 bundled runtime) - CHECKS PASSED; smoke PASS count=10 levels={Low=2, Medium=2, High=4, NotVerified=2} backend=tauri; compat PASS.
+- JS syntax: node --check for pages/index.js, services/analysisService.js - PASS.
+- Manual JCEF (recommended): cancel a pending CSV row during Slow batch; cancel single scan; confirm no Low/Safe on cancelled items.

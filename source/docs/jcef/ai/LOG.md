@@ -1,4 +1,4 @@
-# Log
+﻿# Log
 
 Newest first. One line per finished unit of work.
 
@@ -29,3 +29,7 @@ Newest first. One line per finished unit of work.
   window geometry + inside-visual-bounds assertion in the smoke report. Root
   cause: fixed 1280x800 on a 1280x689 logical desktop (150% scaling).
 - 2026-11-19 docs: created RESUME/MIGRATION_STATUS/NEXT_STEPS/LOG; AGENTS.md unchanged.
+## 2026-12-09 - per-item and single-input cancellation
+- Implemented item-level cancellation (engine/bridge/UI) and single-scan cancel control.
+- Cancelled items/results remain NotVerified (never Low/Safe); batch/group cancel preserved.
+- Verification: node --check on changed JS, mvn -pl core test (incl. new EngineConcurrencyTest), cmd /c run-checks.bat PASS (smoke count=10 Low=2 Medium=2 High=4 NotVerified=2, COMPAT PASS).

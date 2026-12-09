@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-page="dashboard">
 <head>
   <meta charset="utf-8">
@@ -6,7 +6,7 @@
 <script src="js/core/theme-init.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Threat Detector dashboard - heuristic threat analysis.">
-  <title>Threat Detector — Dashboard</title>
+  <title>Threat Detector â€” Dashboard</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 20 5.3v5.2c0 4.8-3.2 8.7-8 10-4.8-1.3-8-5.2-8-10V5.3Z' fill='%238DEB6B'/%3E%3Crect x='9.4' y='10.6' width='5.2' height='4.4' rx='1' fill='none' stroke='%23101418' stroke-width='1.6'/%3E%3Cpath d='M10.6 10.6V9.6a1.4 1.4 0 0 1 2.8 0v1' fill='none' stroke='%23101418' stroke-width='1.6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/base/motion-tokens.css">
 <link rel="stylesheet" href="css/components/motion-governor.css">
@@ -79,7 +79,7 @@
               <button type="button" class="seg__opt" role="radio" data-value="csv" aria-checked="false" tabindex="-1" aria-controls="panel-csv">CSV Batch</button>
             </div>
 
-            <!-- [T1] scan panels: ONE visible at a time — each block is the shared
+            <!-- [T1] scan panels: ONE visible at a time â€” each block is the shared
                  .reveal component (core.css grid-rows height reveal); index.js
                  toggles data-open + inert/aria-hidden when the segment switches.
                  The collapsed panel contributes zero height, so the old OR
@@ -133,6 +133,11 @@
                     <div class="progress" role="progressbar" aria-labelledby="csv-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                       <div class="progress-bar" id="csv-progress-bar" style="--fill:0"></div>
                     </div>
+                    <div class="dash-batch-actions" id="batch-actions" hidden>
+                      <button type="button" id="btn-pause-batch" class="btn btn-secondary btn-sm" aria-pressed="false">Pause</button>
+                      <button type="button" id="btn-cancel-batch" class="btn btn-secondary btn-sm">Cancel batch</button>
+                      <span id="batch-action-status" class="muted dash-batch-actions-hint" aria-live="polite">Running. You can pause, resume, or cancel remaining items.</span>
+                    </div>
                   </div>
 
                   <div class="dash-footrow">
@@ -166,10 +171,13 @@
                   <h3>Scanning <span class="dash-scan-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></h3>
                   <p class="scan-substatus" id="scan-substatus">Checking URL structure...</p>
                   <div class="scan-progress-zone" id="scan-progress-zone" role="status" aria-live="polite" tabindex="-1">
-                    <span id="scan-progress-label" class="dash-progress-label"><span>Progress</span><span id="scan-progress-count" class="dash-filemeta">Working…</span></span>
+                    <span id="scan-progress-label" class="dash-progress-label"><span>Progress</span><span id="scan-progress-count" class="dash-filemeta">Workingâ€¦</span></span>
                     <div class="progress scan-progress is-indet" id="scan-progress" role="progressbar" aria-labelledby="scan-progress-label" aria-valuemin="0" aria-valuemax="100">
                       <div class="progress-bar" id="scan-progress-bar"></div>
                     </div>
+                  </div>
+                  <div class="dash-scan-cancel-row">
+                    <button type="button" id="btn-cancel-scan" class="btn btn-secondary btn-sm">Cancel scan</button>
                   </div>
                 </div>
               </div>
@@ -400,3 +408,4 @@
 <script src="js/pages/index.js"></script>
 </body>
 </html>
+

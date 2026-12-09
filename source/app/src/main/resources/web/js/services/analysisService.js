@@ -1,4 +1,4 @@
-/* ===== TD.services.analysis — analysis backend (mock/bridge/http/tauri) ===== */
+﻿/* ===== TD.services.analysis â€” analysis backend (mock/bridge/http/tauri) ===== */
 /* Backend agent, Wave 2. Exposes TD.services.analysis with normalizeResult,
    AbortController + 429/5xx -> NOT_VERIFIED in the http adapter, and lifecycle
    events via TD.events (analysis:item-start/done, analysis:batch-start/done). */
@@ -246,6 +246,18 @@
         if (!currentBatchId) return Promise.resolve(false);
         return call("cancel_batch", { batchId: currentBatchId });
       },
+      pauseBatch: function () {
+        if (!currentBatchId) return Promise.resolve(false);
+        return call("pause_batch", { batchId: currentBatchId });
+      },
+      resumeBatch: function () {
+        if (!currentBatchId) return Promise.resolve(false);
+        return call("resume_batch", { batchId: currentBatchId });
+      },
+      cancelBatchItem: function (itemId) {
+        if (!currentBatchId || itemId == null) return Promise.resolve(false);
+        return call("cancel_item", { batchId: currentBatchId, itemId: String(itemId) });
+      },
       abort: function () {}
     };
   }
@@ -303,9 +315,22 @@
       var i = getImpl();
       return i.cancelBatch ? i.cancelBatch() : Promise.resolve(false);
     },
+    pauseBatch: function () {
+      var i = getImpl();
+      return i.pauseBatch ? i.pauseBatch() : Promise.resolve(false);
+    },
+    resumeBatch: function () {
+      var i = getImpl();
+      return i.resumeBatch ? i.resumeBatch() : Promise.resolve(false);
+    },
+    cancelBatchItem: function (itemId) {
+      var i = getImpl();
+      return i.cancelBatchItem ? i.cancelBatchItem(itemId) : Promise.resolve(false);
+    },
     get backend() { return backendName(); }
   };
 
   TD.utils = TD.utils || {};
   TD.utils.normalizeResult = normalizeResult;
 })();
+

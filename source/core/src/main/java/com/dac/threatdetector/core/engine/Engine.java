@@ -44,6 +44,28 @@ public final class Engine {
         ItemResult analyze(AnalysisRequest request) throws Exception;
     }
 
+    @FunctionalInterface
+    public interface ItemCancelCheck {
+        boolean isCancelled(String itemId);
+    }
+
+    @FunctionalInterface
+    public interface PauseCheck {
+        boolean isPaused();
+    }
+
+    /** Public convenience overload for per-item cancellation with default analyzer. */
+    public static List<ItemResult> runBatchWithItemCancel(
+            List<CsvRowItem> items,
+            EventSink sink,
+            CancellationToken cancelToken,
+            int concurrencyLimit,
+            long minItemDurationMs,
+            ItemCancelCheck isItemCancelled) throws ThreatException {
+        return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs,
+                Engine::analyzeItem, isItemCancelled);
+    }
+
     private Engine() {
     }
 
@@ -91,7 +113,7 @@ public final class Engine {
             int concurrencyLimit,
             long minItemDurationMs) throws ThreatException {
         return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs,
-                Engine::analyzeItem);
+                Engine::analyzeItem, id -> false, () -> false);
     }
 
     /** Package-private overload for tests that inject a failing/blocking analyzer. */
@@ -102,7 +124,42 @@ public final class Engine {
             int concurrencyLimit,
             long minItemDurationMs,
             ItemAnalyzer analyzer) throws ThreatException {
+        return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs, analyzer, id -> false, () -> false);
+    }
 
+    public static List<ItemResult> runBatch(
+            List<CsvRowItem> items,
+            EventSink sink,
+            CancellationToken cancelToken,
+            int concurrencyLimit,
+            long minItemDurationMs,
+            ItemAnalyzer analyzer,
+            ItemCancelCheck isItemCancelled) throws ThreatException {
+        return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs, analyzer, isItemCancelled, () -> false);
+    }
+
+    public static List<ItemResult> runBatch(
+            List<CsvRowItem> items,
+            EventSink sink,
+            CancellationToken cancelToken,
+            int concurrencyLimit,
+            long minItemDurationMs,
+            ItemCancelCheck isItemCancelled,
+            PauseCheck isPaused) throws ThreatException {
+        return runBatch(items, sink, cancelToken, concurrencyLimit, minItemDurationMs, Engine::analyzeItem, isItemCancelled, isPaused);
+    }
+
+    public static List<ItemResult> runBatch(
+            List<CsvRowItem> items,
+            EventSink sink,
+            CancellationToken cancelToken,
+            int concurrencyLimit,
+            long minItemDurationMs,
+            ItemAnalyzer analyzer,
+            ItemCancelCheck isItemCancelled,
+            PauseCheck isPaused) throws ThreatException {
+
+        if (isPaused == null) throw new IllegalArgumentException("isPaused must not be null");
         int total = items.size();
         Semaphore semaphore = new Semaphore(Math.max(1, concurrencyLimit), true);
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -119,7 +176,23 @@ public final class Engine {
                 }
                 futures.add(completion.submit(() -> {
                     boolean acquired = false;
+                    boolean started = false;
                     try {
+                        // Cooperative pause: keep queued items from starting.
+                        while (isPaused.isPaused() && !cancelToken.isCancelled() && !isItemCancelled.isCancelled(item.id())) {
+                            Thread.sleep(100);
+                        }
+                        // If this specific item was cancelled while queued/paused, report a
+                        // typed NotVerified result without consuming analysis work.
+                        if (cancelToken.isCancelled()) {
+                            return null;
+                        }
+                        if (isItemCancelled.isCancelled(item.id())) {
+                            started = true;
+                            sink.onItemStart(item.id(), item.content());
+                            return notVerified(item, new NotVerifiedReason.ItemCancelled());
+                        }
+
                         semaphore.acquire();
                         acquired = true;
 
@@ -127,13 +200,22 @@ public final class Engine {
                         if (cancelToken.isCancelled()) {
                             return null;
                         }
+                        if (isItemCancelled.isCancelled(item.id())) {
+                            started = true;
+                            sink.onItemStart(item.id(), item.content());
+                            return notVerified(item, new NotVerifiedReason.ItemCancelled());
+                        }
 
+                        started = true;
                         sink.onItemStart(item.id(), item.content());
                         if (minItemDurationMs > 0) {
                             Thread.sleep(minItemDurationMs);
                         }
                         if (cancelToken.isCancelled()) {
                             return cancelledResult(item);
+                        }
+                        if (isItemCancelled.isCancelled(item.id())) {
+                            return notVerified(item, new NotVerifiedReason.ItemCancelled());
                         }
                         if (item.parseError() != null) {
                             return notVerified(item, item.parseError());
@@ -142,7 +224,14 @@ public final class Engine {
                         AnalysisRequest request = new AnalysisRequest(
                                 item.id(), item.inputType(), item.content());
                         try {
-                            return analyzer.analyze(request);
+                            ItemResult result = analyzer.analyze(request);
+                            if (cancelToken.isCancelled()) {
+                                return cancelledResult(item);
+                            }
+                            if (isItemCancelled.isCancelled(item.id())) {
+                                return notVerified(item, new NotVerifiedReason.ItemCancelled());
+                            }
+                            return result;
                         } catch (Throwable panic) {
                             // Isolation: one bad item becomes typed NotVerified.
                             return notVerified(item, new NotVerifiedReason.ExecutionPanicked(
@@ -150,7 +239,13 @@ public final class Engine {
                         }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        return cancelledResult(item);
+                        if (cancelToken.isCancelled()) {
+                            return started ? cancelledResult(item) : null;
+                        }
+                        if (isItemCancelled.isCancelled(item.id())) {
+                            return notVerified(item, new NotVerifiedReason.ItemCancelled());
+                        }
+                        return started ? cancelledResult(item) : null;
                     } finally {
                         if (acquired) {
                             semaphore.release();
@@ -238,3 +333,8 @@ public final class Engine {
         return Long.toHexString(System.nanoTime());
     }
 }
+
+
+
+
+

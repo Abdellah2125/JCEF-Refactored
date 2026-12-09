@@ -15,6 +15,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -111,6 +114,42 @@ class EngineConcurrencyTest {
         assertEquals(11, results.stream()
                 .filter(r -> r.verdict() instanceof Verdict.Assessed)
                 .count());
+    }
+
+    @Test
+    void cancelledItemBecomesNotVerifiedWithoutStoppingBatch() throws Exception {
+        List<CsvRowItem> items = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            items.add(new CsvRowItem("row-" + i, InputType.MESSAGE, "cancel-item-" + i, i, null));
+        }
+
+        OrderedSink sink = new OrderedSink();
+        List<ItemResult> results = Engine.runBatch(
+                items,
+                sink,
+                new CancellationToken(),
+                2,
+                0,
+                Engine::analyzeItem,
+                id -> "row-2".equals(id) || "row-5".equals(id));
+
+        assertEquals(6, results.size());
+        assertEquals(6, results.stream().map(ItemResult::id).distinct().count());
+
+        ItemResult cancelled = results.stream().filter(r -> "row-2".equals(r.id())).findFirst().orElseThrow();
+        assertTrue(cancelled.verdict() instanceof Verdict.NotVerified);
+        Verdict.NotVerified nv = (Verdict.NotVerified) cancelled.verdict();
+        assertTrue(nv.reason() instanceof NotVerifiedReason.ItemCancelled);
+        assertEquals("Analysis was cancelled for this item", nv.reason().message());
+
+        ItemResult cancelled2 = results.stream().filter(r -> "row-5".equals(r.id())).findFirst().orElseThrow();
+        assertTrue(((Verdict.NotVerified) cancelled2.verdict()).reason() instanceof NotVerifiedReason.ItemCancelled);
+
+        long assessed = results.stream().filter(r -> r.verdict() instanceof Verdict.Assessed).count();
+        assertEquals(4, assessed);
+        // Cancelled items still report start+done lifecycle for UI consistency.
+        assertTrue(sink.starts.containsKey("row-2"));
+        assertTrue(sink.starts.containsKey("row-5"));
     }
 
     @Test
