@@ -1995,7 +1995,7 @@ html[data-motion="reduced"] .batch-pending-ring .pending-arc,
 
 /* A pending row has no detail card yet. `hidden` alone loses to the
    .batch-row-open display rule, so make the state explicit. */
-.batch-row.is-pending .batch-row-open,
+.batch-row.is-pending .batch-row-open:not(.batch-row-cancel):not([data-action="cancel-item"]),
 .batch-row-open[hidden] {
     display: none;
 }

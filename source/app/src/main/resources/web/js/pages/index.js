@@ -16,64 +16,64 @@
 
   /* ---- DOM cache ---- */
   var heroEl = $('hero'),
-      scanCardEl = $('scan-card'),
-      btnScroll = $('btn-scroll-scan'),
-      scanForm = $('scan-form'),
-      inputEl = $('scan-input'),
-      btnAnalyze = $('btn-analyze'),
-      btnClear = $('btn-clear'),
-      btnCancelScan = $('btn-cancel-scan'),
-      inputError = $('input-error'),
-      seg = $('seg-mode'),
-      blocks = {
-        single: document.querySelector('[data-block="single"]'),
-        csv: document.querySelector('[data-block="csv"]')
-      },
-      dropZone = $('csv-drop'),
-      fileInput = $('csv-file-input'),
-      csvError = $('csv-error'),
-      csvSummary = $('csv-summary'),
-      csvName = $('csv-summary-name'),
-      csvLine = $('csv-summary-line'),
-      progressBar = $('csv-progress-bar'),
-      progressPct = $('csv-progress-pct'),
-      progressBox = document.querySelector('#csv-summary .progress'),
-      batchActions = $('batch-actions'),
-      btnCancelBatch = $('btn-cancel-batch'),
-      btnPauseBatch = $('btn-pause-batch'),
-      batchActionStatus = $('batch-action-status'),
-      panel = $('result-panel'),
-      statesWrap = panel.querySelector('.result-states'),
-      live = $('scan-live'),
-      subEl = $('scan-substatus'),
-      scanZone = $('scan-progress-zone'),
-      scanProgress = $('scan-progress'),
-      scanBar = $('scan-progress-bar'),
-      scanCount = $('scan-progress-count'),
-      tableBody = $('table-results-body'),
-      summaryCard = $('summary-card'),
-      reviewLink = $('summary-review'),
-      aiPaneSummary = summaryCard.querySelector('[data-pane="summary"]'),
-      aiPaneAi = summaryCard.querySelector('[data-pane="ai"]'),
-      aiOpenBtn = $('btn-ai-open'),
-      aiDot = $('ai-dot'),
-      aiBackBtn = $('btn-ai-back'),
-      aiCloseBtn = $('btn-ai-close'),
-      aiAbout = $('ai-about'),
-      aiLoading = $('ai-loading'),
-      aiErrorBox = $('ai-error'),
-      aiErrorMsg = $('ai-error-msg'),
-      aiContent = $('ai-content'),
-      aiHeadline = $('ai-headline'),
-      aiFindings = $('ai-findings'),
-      aiMoreBtn = $('btn-ai-more'),
-      aiMoreLabel = $('ai-more-label'),
-      aiDetails = $('ai-details'),
-      aiExplanation = $('ai-explanation'),
-      aiTips = $('ai-tips'),
-      aiVia = $('ai-via'),
-      aiRetryBtn = $('btn-ai-retry'),
-      aiTitle = $('ai-title');
+    scanCardEl = $('scan-card'),
+    btnScroll = $('btn-scroll-scan'),
+    scanForm = $('scan-form'),
+    inputEl = $('scan-input'),
+    btnAnalyze = $('btn-analyze'),
+    btnClear = $('btn-clear'),
+    btnCancelScan = $('btn-cancel-scan'),
+    inputError = $('input-error'),
+    seg = $('seg-mode'),
+    blocks = {
+      single: document.querySelector('[data-block="single"]'),
+      csv: document.querySelector('[data-block="csv"]')
+    },
+    dropZone = $('csv-drop'),
+    fileInput = $('csv-file-input'),
+    csvError = $('csv-error'),
+    csvSummary = $('csv-summary'),
+    csvName = $('csv-summary-name'),
+    csvLine = $('csv-summary-line'),
+    progressBar = $('csv-progress-bar'),
+    progressPct = $('csv-progress-pct'),
+    progressBox = document.querySelector('#csv-summary .progress'),
+    batchActions = $('batch-actions'),
+    btnCancelBatch = $('btn-cancel-batch'),
+    btnPauseBatch = $('btn-pause-batch'),
+    batchActionStatus = $('batch-action-status'),
+    panel = $('result-panel'),
+    statesWrap = panel.querySelector('.result-states'),
+    live = $('scan-live'),
+    subEl = $('scan-substatus'),
+    scanZone = $('scan-progress-zone'),
+    scanProgress = $('scan-progress'),
+    scanBar = $('scan-progress-bar'),
+    scanCount = $('scan-progress-count'),
+    tableBody = $('table-results-body'),
+    summaryCard = $('summary-card'),
+    reviewLink = $('summary-review'),
+    aiPaneSummary = summaryCard.querySelector('[data-pane="summary"]'),
+    aiPaneAi = summaryCard.querySelector('[data-pane="ai"]'),
+    aiOpenBtn = $('btn-ai-open'),
+    aiDot = $('ai-dot'),
+    aiBackBtn = $('btn-ai-back'),
+    aiCloseBtn = $('btn-ai-close'),
+    aiAbout = $('ai-about'),
+    aiLoading = $('ai-loading'),
+    aiErrorBox = $('ai-error'),
+    aiErrorMsg = $('ai-error-msg'),
+    aiContent = $('ai-content'),
+    aiHeadline = $('ai-headline'),
+    aiFindings = $('ai-findings'),
+    aiMoreBtn = $('btn-ai-more'),
+    aiMoreLabel = $('ai-more-label'),
+    aiDetails = $('ai-details'),
+    aiExplanation = $('ai-explanation'),
+    aiTips = $('ai-tips'),
+    aiVia = $('ai-via'),
+    aiRetryBtn = $('btn-ai-retry'),
+    aiTitle = $('ai-title');
 
   var stateEls = {};
   var stateDivs = statesWrap.querySelectorAll('.result-state');
@@ -82,40 +82,40 @@
   /* ---- module state ---- */
   var sessionStart = Date.now();
   var curState = null,
-      scanTimer = null, subTimer = null, batchTimer = null,
-      scannerH = null, ringT = null, ringU = null, checkH = null,
-      shieldH = null,
-      batchActive = false, batchEntries = null,
-      latestProgress = null, batchUiTimer = null,
-      /* [perf] the 250 ms timer paints the latest progress; the flag lets the
-         first event paint immediately instead of waiting for the first tick. */
-      batchUiPainted = false,
-      counts = null, activeMode = 'single', lastRes = null, scanRun = 0,
-      /* Batch identity (T2a staleness guards): batchId from the backend's start
-         reply filters progress/done events of an OLD batch; cancelRequested lets
-         the current batch's own NotVerified(BatchCancelled) rows through while
-         dropping stragglers from a previous, already-cleared run. */
-      activeBatchId = null, cancelRequested = false,
-      /* [T2b] batch rows: results stream into batchRows during the run (both the
-         mock and the Tauri path) and render live as a scrollable verdict list;
-         batchRenderOrder mirrors the rendered sort (file order);
-         rowRingIO builds each row's score ring lazily when it scrolls into view. */
-      batchRows = [], batchRenderOrder = [], rowRingIO = null, batchPendingById = null,
-      batchExpectedTotal = null, csvLoadGeneration = 0,
-      batchStartPending = false, earlyBatchEvents = [],
-      pendingItemCancels = Object.create(null),
-      batchCancelRequested = false,
-      batchPaused = false,
-      pausedBatchNext = null; // {i,total,mult} for local/mock batch
+    scanTimer = null, subTimer = null, batchTimer = null,
+    scannerH = null, ringT = null, ringU = null, checkH = null,
+    shieldH = null,
+    batchActive = false, batchEntries = null,
+    latestProgress = null, batchUiTimer = null,
+    /* [perf] the 250 ms timer paints the latest progress; the flag lets the
+       first event paint immediately instead of waiting for the first tick. */
+    batchUiPainted = false,
+    counts = null, activeMode = 'single', lastRes = null, scanRun = 0,
+    /* Batch identity (T2a staleness guards): batchId from the backend's start
+       reply filters progress/done events of an OLD batch; cancelRequested lets
+       the current batch's own NotVerified(BatchCancelled) rows through while
+       dropping stragglers from a previous, already-cleared run. */
+    activeBatchId = null, cancelRequested = false,
+    /* [T2b] batch rows: results stream into batchRows during the run (both the
+       mock and the Tauri path) and render live as a scrollable verdict list;
+       batchRenderOrder mirrors the rendered sort (file order);
+       rowRingIO builds each row's score ring lazily when it scrolls into view. */
+    batchRows = [], batchRenderOrder = [], rowRingIO = null, batchPendingById = null,
+    batchExpectedTotal = null, csvLoadGeneration = 0,
+    batchStartPending = false, earlyBatchEvents = [],
+    pendingItemCancels = Object.create(null),
+    batchCancelRequested = false,
+    batchPaused = false,
+    pausedBatchNext = null; // {i,total,mult} for local/mock batch
 
 
   var subMsgs = ['Checking URL structure...', 'Analyzing language...', 'Comparing known patterns...'];
   var RISK_LABEL = { low: 'Low risk', medium: 'Medium risk', high: 'High risk', unverified: 'Not verified', error: 'Error', pending: 'Analyzing' };
   var STATUS_LABEL = { verified: 'Verified', not_verified: 'Not Verified', error: 'Error', pending: 'Pending' };
   var SPEED_MS = { fast: 1000, normal: 2000, slow: 3500 };
-  /* D4: per-item demo delay (ms) passed to the Rust engine so batch progress
-     stays visually inspectable even though the rules themselves run instantly. */
-  var BATCH_ITEM_MS = { fast: 15, normal: 60, slow: 150 };
+  /* Per-item batch pacing (ms). Kept visible so users can pause/cancel specific
+     rows during CSV runs. In backend mode we also cap concurrency for testability. */
+  var BATCH_ITEM_MS = { fast: 1200, normal: 2500, slow: 4500 };
 
   /* Tauri backend: TD.services.analysis only exposes the streaming CSV commands
      when the Rust backend is active (auto-detected in td-config.js). */
@@ -141,9 +141,11 @@
   /* IPC/transport failure → typed error result (never Low, never "safe"). */
   function ipcFailure(text, err) {
     var msg = String((err && err.message) || err || 'Analysis failed');
-    return { id: 'local', input: text, type: 'url', risk: 'error', score: 0, status: 'error',
+    return {
+      id: 'local', input: text, type: 'url', risk: 'error', score: 0, status: 'error',
       details: 'The analysis service reported an error.',
-      reasons: [msg], recommendation: 'Check the input and try again. If it persists, restart the app.', ts: Date.now() };
+      reasons: [msg], recommendation: 'Check the input and try again. If it persists, restart the app.', ts: Date.now()
+    };
   }
   function readableErr(err) {
     return String((err && err.message) || err || 'The file could not be analyzed.');
@@ -212,14 +214,14 @@
   }
   var stateResizeObs = null;
   function watchActiveStateHeight() {
-    if (stateResizeObs) { try { stateResizeObs.disconnect(); } catch (e) {} stateResizeObs = null; }
+    if (stateResizeObs) { try { stateResizeObs.disconnect(); } catch (e) { } stateResizeObs = null; }
     if (typeof ResizeObserver !== 'function' || !statesWrap) return;
     var el = stateEls[curState];
     if (!el) return;
     stateResizeObs = new ResizeObserver(function () {
       window.requestAnimationFrame(syncHeight);
     });
-    try { stateResizeObs.observe(el); } catch (e) {}
+    try { stateResizeObs.observe(el); } catch (e) { }
   }
 
   function setState(name) {
@@ -383,8 +385,10 @@
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     if (res.risk === 'high' && S.get('notifyHighRisk') !== false && DAC.ui && typeof DAC.ui.toast === 'function') {
-      DAC.ui.toast('High-risk result detected', { type: 'error', key: 'highrisk',
-        action: { label: 'View', onClick: function () { window.location.href = 'history.html#risk=high'; } } });
+      DAC.ui.toast('High-risk result detected', {
+        type: 'error', key: 'highrisk',
+        action: { label: 'View', onClick: function () { window.location.href = 'history.html#risk=high'; } }
+      });
     }
   }
 
@@ -498,8 +502,8 @@
      the table draws from. Fade-out runs mounted (is-leaving → hidden after the
      transition); fade-in is a CSS animation on unhide (and on the table). */
   var resultsEmpty = $('results-empty'),
-      resultsTable = $('table-results'),
-      emptyHideTimer = null;
+    resultsTable = $('table-results'),
+    emptyHideTimer = null;
   function syncResultsEmpty() {
     if (!resultsEmpty || !resultsTable) return;
     var isEmpty = tableBody.children.length === 0;
@@ -577,7 +581,7 @@
          level (Not Verified is neither — it was never risk-assessed);
        - demo seed rows are excluded via history.userScans(). */
     var src = (DAC.history && typeof DAC.history.userScans === 'function') ? DAC.history.userScans()
-            : (DAC.history && typeof DAC.history.all === 'function' ? DAC.history.all() : []);
+      : (DAC.history && typeof DAC.history.all === 'function' ? DAC.history.all() : []);
     var high = 0, med = 0, today = 0;
     for (var j = 0; j < src.length; j++) {
       var r = src[j];
@@ -967,9 +971,11 @@
   function analyzeSafe(text) {
     try { return DAC.analyze(text); }
     catch (e) {
-      return { id: 'local', input: text, type: 'url', risk: 'error', score: 0, status: 'error',
+      return {
+        id: 'local', input: text, type: 'url', risk: 'error', score: 0, status: 'error',
         details: 'The input does not look like a valid URL or a readable message.',
-        reasons: ['Input rejected.'], recommendation: 'Check the text and enter a full URL (e.g. https://example.com) or a plain message.', ts: Date.now() };
+        reasons: ['Input rejected.'], recommendation: 'Check the text and enter a full URL (e.g. https://example.com) or a plain message.', ts: Date.now()
+      };
     }
   }
   function showCsvError(msg) { csvError.textContent = msg; csvError.hidden = false; }
@@ -1051,7 +1057,9 @@
   function scheduleRow(i, total, mult) {
     if (!batchActive || cancelRequested) return;
     if (batchPaused) { pausedBatchNext = { i: i, total: total, mult: mult }; syncBatchPauseUi(); return; }
-    batchTimer = window.setTimeout(function () { batchTimer = null; processRow(i, total, mult); }, Math.max(1, Math.round((80 + ((i * 37) % 66)) * mult)));
+    var speed = S.get('scanSpeed') || 'normal';
+    var base = BATCH_ITEM_MS[speed] || 2500;
+    batchTimer = window.setTimeout(function () { batchTimer = null; processRow(i, total, mult); }, Math.max(1, Math.round(base * mult)));
   }
   function processRow(i, total, mult) {
     if (!batchActive) { resetCsvUi(); setState('idle'); return; } /* cleared mid-run */
@@ -1064,10 +1072,11 @@
     // skip already-cancelled local row
     var existing = batchPendingById && batchPendingById['local-' + i];
     if (existing && existing.cancelledLocal) {
+      // Keep cancelled row as NotVerified; do not analyze/overwrite it.
       var done0 = i + 1;
       window.requestAnimationFrame(function () { updateBatchUI(done0, total); });
       if (done0 < total) scheduleRow(done0, total, mult);
-      else finishBatch(done0);
+      else finishBatch(total);
       return;
     }
     var res = analyzeSafe(entry);
@@ -1092,26 +1101,30 @@
   /* D4: per-item demo delay passed to the Rust engine with every batch. */
   function csvBatchOptions() {
     var speed = S.get('scanSpeed') || 'normal';
-    return { minItemDurationMs: BATCH_ITEM_MS[speed] || 60 };
+    // In real backend mode, limit concurrency to keep per-item cancel/pause testable
+    // while still showing parallel execution. Engine supports higher concurrency.
+    var opts = { minItemDurationMs: BATCH_ITEM_MS[speed] || 2500 };
+    if (usingTauri()) opts.concurrency = 8;
+    return opts;
   }
   /* The start reply carries the batchId (+total); remembering it lets the event
      handlers below reject progress/done events that belong to an older batch. */
   function rememberBatch(info, generation) {
-    if (!batchActive || generation !== csvLoadGeneration || !info) return;
+    if (!batchActive || cancelRequested || generation !== csvLoadGeneration || !info) return;
     if (info.batchId) activeBatchId = String(info.batchId);
     batchStartPending = false;
     // Flush item-cancel requests made before the backend batchId was known.
-    if (activeBatchId && analysis && typeof analysis.cancelBatchItem === 'function') {
+    if (activeBatchId && A && typeof A.cancelBatchItem === 'function') {
       Object.keys(pendingItemCancels || {}).forEach(function (cid) {
-        Promise.resolve(analysis.cancelBatchItem(cid)).catch(function () {});
+        Promise.resolve(A.cancelBatchItem(cid)).catch(function () { });
       });
     }
     pendingItemCancels = Object.create(null);
     // Apply pause/resume intent if user toggled before batchId was known.
-    if (activeBatchId && usingTauri() && analysis) {
-      if (batchPaused && typeof analysis.pauseBatch === 'function') {
-        Promise.resolve(analysis.pauseBatch()).catch(function () {});
-      } else if (!batchPaused && typeof analysis.resumeBatch === 'function') {
+    if (activeBatchId && usingTauri() && A) {
+      if (batchPaused && typeof A.pauseBatch === 'function') {
+        Promise.resolve(A.pauseBatch()).catch(function () { });
+      } else if (!batchPaused && typeof A.resumeBatch === 'function') {
         // no-op when not paused
       }
     }
@@ -1132,7 +1145,7 @@
     }
   }
   function handleTauriBatchEvent(name, p) {
-    if (!batchActive || !p) return;
+    if (!batchActive || cancelRequested || !p) return;
     if (p.batchId != null) {
       if (activeBatchId) {
         if (String(p.batchId) !== activeBatchId) return;
@@ -1174,6 +1187,7 @@
       return;
     }
     if (name === 'analysis:batch-done') {
+      if (cancelRequested || batchCancelRequested) return;
       /* Count = results actually delivered (D5): smaller than the total after a
          cancel; rows were already streamed via item-done, so this only closes. */
       var delivered = (typeof p.count === 'number') ? p.count
@@ -1336,6 +1350,7 @@
     if (pending) {
       if (pending.cancelledLocal) {
         // User already cancelled this row locally; ignore late backend result.
+        // Also ignore late local/mock resolutions (they carry no backend id semantics).
         return null;
       }
       for (var k in ui) {
@@ -1439,11 +1454,14 @@
       r.risk = 'unverified';
       r.status = 'not_verified';
       r.score = 0;
-      r.details = cancelRequested
+      r.details = (cancelRequested || batchCancelRequested)
         ? 'The batch was cancelled before this entry finished.'
         : 'No result was received for this entry.';
       r.reasons = [];
       r.recommendation = '';
+      r.error = (cancelRequested || batchCancelRequested)
+        ? { kind: 'BatchCancelled', message: 'The batch was cancelled before this entry finished.' }
+        : (r.error || { kind: 'Unavailable', message: 'No result was received for this entry.' });
       delete r._pendingPos;
       delete r._queued;
       if (counts) counts.unverified++;
@@ -1983,8 +2001,12 @@
       // Keep id in pending map as a resolved sentinel so a late backend
       // item-done for the same id does not append a duplicate row.
       batchPendingById[id] = { cancelledLocal: true };
+      if (DAC.history) {
+        if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(r);
+        else if (typeof DAC.history.add === 'function') DAC.history.add(r);
+      }
       recomputeCounts();
-      renderBatchList(batchRenderOrder);
+      renderBatchRows();
       var done = batchRows.filter(function (x) { return x.risk !== 'pending'; }).length;
       var total = (latestProgress && latestProgress.total) || batchExpectedTotal || batchRows.length;
       if (total > 0) updateBatchUI(done, total);
@@ -1992,21 +2014,20 @@
       return true;
     }
 
+    // Mark locally first so UI is immediate and a late backend result cannot
+    // replace the user's cancel action with a risk verdict.
+    var marked = markCancelledLocal();
+    if (!marked) return;
+
     if (batchStartPending && usingTauri()) {
       // Batch id not known yet; remember and apply after start returns.
       pendingItemCancels[id] = true;
-      markCancelledLocal();
       return;
     }
 
-    var request = (usingTauri() && analysis && typeof analysis.cancelBatchItem === 'function')
-      ? analysis.cancelBatchItem(id)
-      : Promise.resolve(!usingTauri());
-    Promise.resolve(request).catch(function () { return false; }).then(function (accepted) {
-      // If backend didn't accept (unknown/already finished), keep row as-is.
-      if (accepted === false && usingTauri()) return;
-      markCancelledLocal();
-    });
+    if (usingTauri() && A && typeof A.cancelBatchItem === 'function') {
+      Promise.resolve(A.cancelBatchItem(id)).catch(function () { /* best effort */ });
+    }
   }
 
   function openBatchDetail(rec) {
@@ -2092,7 +2113,7 @@
     if (batchActive && usingTauri()) {
       cancelRequested = true; /* this run's own BatchCancelled rows may still be delivered */
       batchCancelRequested = true;
-      A.cancelBatch().catch(function () {}); /* SPEC 7.2: Clear = cancel (best effort) */
+      A.cancelBatch().catch(function () { }); /* SPEC 7.2: Clear = cancel (best effort) */
     }
     scanRun++; /* invalidate any in-flight single-scan answer */
     aiReset(true); /* and any in-flight AI answer for the cleared scan */
@@ -2127,21 +2148,73 @@
     cancelRequested = true;
     batchPaused = false;
     pausedBatchNext = null;
+    batchStartPending = false;
+    earlyBatchEvents = [];
+    if (batchTimer) { window.clearTimeout(batchTimer); batchTimer = null; }
+    if (batchUiTimer) { window.clearInterval(batchUiTimer); batchUiTimer = null; }
+    cancelScheduledBatchLive();
     if (btnPauseBatch) btnPauseBatch.disabled = true;
     if (btnCancelBatch) { btnCancelBatch.disabled = true; btnCancelBatch.textContent = 'Cancelling…'; }
     setBatchStatus('Cancelling remaining items…');
     announce('Cancelling batch…');
-    if (usingTauri() && analysis && typeof analysis.cancelBatch === 'function') {
-      Promise.resolve(analysis.cancelBatch()).catch(function () {});
-      return;
+
+    // Ask backend to stop (best effort), but settle UI immediately so it never
+    // appears to continue after cancel.
+    if (usingTauri() && A && typeof A.cancelBatch === 'function') {
+      Promise.resolve(A.cancelBatch()).catch(function () { });
     }
-    // Local/mock batch: stop scheduled work now and settle remaining rows as cancelled/not-verified.
-    if (batchTimer) { window.clearTimeout(batchTimer); batchTimer = null; }
+
+    // Settle pending rows immediately as NotVerified (BatchCancelled), never Safe/Low.
     var done = 0;
-    for (var i = 0; i < batchRows.length; i++) { if (batchRows[i] && batchRows[i].risk !== 'pending') done++; }
+    for (var i = 0; i < batchRows.length; i++) {
+      var r = batchRows[i];
+      if (!r) continue;
+      if (r.risk === 'pending') {
+        r.risk = 'unverified';
+        r.status = 'not_verified';
+        r.score = 0;
+        r.details = 'The batch was cancelled before this entry finished.';
+        r.reasons = [];
+        r.recommendation = '';
+        r.ts = Date.now();
+        r.error = { kind: 'BatchCancelled', message: 'The batch was cancelled before this entry finished.' };
+        if (batchPendingById) batchPendingById[String(r.id)] = { cancelledLocal: true };
+        if (DAC.history) {
+          if (typeof DAC.history.addDeferred === 'function') DAC.history.addDeferred(r);
+          else if (typeof DAC.history.add === 'function') DAC.history.add(r);
+        }
+      } else {
+        done++;
+      }
+    }
     var total = batchExpectedTotal || batchRows.length || done;
     latestProgress = { done: done, total: total };
-    finishBatch(done);
+
+    // Finish locally now; late backend events are ignored by activeBatchId/cancel guards.
+    batchActive = false;
+    batchEntries = null;
+    activeBatchId = null; // ignore stale backend events from this cancelled run
+    batchPendingById = Object.create(null);
+    setBusy(false);
+    setBatchActionsVisible(false);
+    batchCancelRequested = false;
+    batchPaused = false;
+    pausedBatchNext = null;
+    if (DAC.history && typeof DAC.history.flush === 'function') DAC.history.flush();
+    while (tableBody.firstChild) tableBody.removeChild(tableBody.firstChild);
+    var from = Math.max(0, batchRows.length - 5);
+    for (var j = batchRows.length - 1; j >= from; j--) tableBody.appendChild(rowDom(batchRows[j]));
+    syncResultsEmpty();
+    updateSummary();
+    recomputeCounts();
+    if (batchTallyEl) { batchTallyEl.textContent = ''; renderTally(counts); }
+    var meta = $('batch-meta');
+    if (meta) meta.textContent = done + ' of ' + total + ' entries completed before cancellation';
+    setBatchStatus('Batch cancelled. Pending items were marked Not Verified.');
+    renderBatchRows();
+    updateBatchUI(done, total);
+    setState('batch');
+    announce('Batch cancelled – ' + done + ' completed, ' + Math.max(0, total - done) + ' cancelled');
   });
 
   if (btnPauseBatch) btnPauseBatch.addEventListener('click', function () {
@@ -2151,8 +2224,8 @@
       if (batchTimer) { window.clearTimeout(batchTimer); batchTimer = null; }
       syncBatchPauseUi();
       announce('Batch paused');
-      if (usingTauri() && analysis && typeof analysis.pauseBatch === 'function') {
-        Promise.resolve(analysis.pauseBatch()).catch(function () {});
+      if (usingTauri() && analysis && typeof A.pauseBatch === 'function') {
+        Promise.resolve(A.pauseBatch()).catch(function () { });
       }
       return;
     }
@@ -2160,8 +2233,8 @@
     batchPaused = false;
     syncBatchPauseUi();
     announce('Batch resumed');
-    if (usingTauri() && analysis && typeof analysis.resumeBatch === 'function') {
-      Promise.resolve(analysis.resumeBatch()).catch(function () {});
+    if (usingTauri() && analysis && typeof A.resumeBatch === 'function') {
+      Promise.resolve(A.resumeBatch()).catch(function () { });
       return;
     }
     var next = pausedBatchNext;

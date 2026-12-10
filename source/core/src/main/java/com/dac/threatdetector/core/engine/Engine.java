@@ -209,7 +209,19 @@ public final class Engine {
                         started = true;
                         sink.onItemStart(item.id(), item.content());
                         if (minItemDurationMs > 0) {
-                            Thread.sleep(minItemDurationMs);
+                            // Sleep in small chunks so batch cancel/pause feels responsive.
+                            long remaining = minItemDurationMs;
+                            while (remaining > 0) {
+                                if (cancelToken.isCancelled()) {
+                                    return cancelledResult(item);
+                                }
+                                if (isItemCancelled.isCancelled(item.id())) {
+                                    return notVerified(item, new NotVerifiedReason.ItemCancelled());
+                                }
+                                long step = Math.min(remaining, 100L);
+                                Thread.sleep(step);
+                                remaining -= step;
+                            }
                         }
                         if (cancelToken.isCancelled()) {
                             return cancelledResult(item);
