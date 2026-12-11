@@ -1,8 +1,6 @@
 package com.dac.threatdetector.core.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.util.ArrayList;
-import java.util.List;
 
 /** Prompt construction. Untrusted content is fenced and sanitized. */
 public final class AiPrompt {

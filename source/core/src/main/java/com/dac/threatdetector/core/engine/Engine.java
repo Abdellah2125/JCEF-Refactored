@@ -3,7 +3,6 @@ package com.dac.threatdetector.core.engine;
 import com.dac.threatdetector.core.error.ThreatException;
 import com.dac.threatdetector.core.model.AnalysisRequest;
 import com.dac.threatdetector.core.model.InputType;
-import com.dac.threatdetector.core.model.IpcAnalysisResult;
 import com.dac.threatdetector.core.model.ItemResult;
 import com.dac.threatdetector.core.model.NotVerifiedReason;
 import com.dac.threatdetector.core.model.Verdict;

@@ -34,9 +34,9 @@ final class AiServiceTest {
     private static final class FakeTransport implements HttpTransport {
         final Queue<Object> replies = new ArrayDeque<>();
         int calls;
-        Method lastMethod;
-        String lastUrl;
-        JsonNode lastBody;
+        @SuppressWarnings("unused") Method lastMethod;
+        @SuppressWarnings("unused") String lastUrl;
+        @SuppressWarnings("unused") JsonNode lastBody;
         @Override
         public HttpResponse request(Method method, String url, List<Map.Entry<String, String>> headers, JsonNode body, Duration timeout) throws TransportException {
             calls++;

@@ -2,6 +2,7 @@ package com.dac.threatdetector.app;
 
 import com.dac.threatdetector.app.bridge.Bridge;
 import com.dac.threatdetector.app.bridge.FxBridgeHost;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.image.BufferedImage;
@@ -80,8 +81,6 @@ public final class App extends Application {
     private String clickSelector = "";
     private String scrollSelector = "";
     private Object smokeCallback;
-    private Object compatCallback;
-    private Object perfCallback;
     private boolean perfStarted;
     private boolean perfReported;
     private boolean navFailing;
@@ -557,7 +556,6 @@ public final class App extends Application {
             String csvJson = mapper.writeValueAsString(
                     Files.readString(stress, StandardCharsets.UTF_8));
             PerfCallback callback = new PerfCallback();
-            perfCallback = callback;
             window.setMember("__tdPerfBridge", callback);
             // A window behind the terminal is still measured, but bring it up
             // so GPU compositing and vsync behave like a user's session.
@@ -612,7 +610,7 @@ public final class App extends Application {
         public void report(String json) {
             perfReported = true;
             try {
-                Map<String, Object> measured = mapper.readValue(json, Map.class);
+                Map<String, Object> measured = mapper.readValue(json, new TypeReference<Map<String, Object>>() { });
                 Map<String, Object> report = new LinkedHashMap<>();
                 report.put("timestamp", System.currentTimeMillis());
                 report.put("pageName", pageName);
@@ -655,7 +653,6 @@ public final class App extends Application {
     private void runCompatAudit(JSObject window) {
         try {
             CompatCallback callback = new CompatCallback();
-            compatCallback = callback;
             window.setMember("__tdCompatBridge", callback);
             engine.executeScript(Harness.COMPAT_JS);
         } catch (Throwable error) {
@@ -765,7 +762,7 @@ public final class App extends Application {
         /** Received from the page after a theme phase settled. */
         public void themeChecked(String json) {
             try {
-                afterThemeCheck(mapper.readValue(json, Map.class));
+                afterThemeCheck(mapper.readValue(json, new TypeReference<Map<String, Object>>() { }));
             } catch (Exception error) {
                 LOG.log(Level.SEVERE, "Theme check failed", error);
                 afterThemeCheck(themeFailure(String.valueOf(error)));
@@ -877,9 +874,9 @@ public final class App extends Application {
                 JsonNode payload = mapper.readTree(json);
                 boolean storage = payload.path("localStorage").asBoolean(false);
                 report.put("ok", storage);
-                report.put("checks", mapper.convertValue(payload.path("checks"), Map.class));
+                report.put("checks", mapper.convertValue(payload.path("checks"), new TypeReference<Map<String, Object>>() { }));
                 report.put("localStorage", storage);
-                report.put("frameTiming", mapper.convertValue(payload.path("frameTiming"), Map.class));
+                report.put("frameTiming", mapper.convertValue(payload.path("frameTiming"), new TypeReference<Map<String, Object>>() { }));
                 Harness.writeReport("compat-report.json", report);
                 LOG.info((storage ? "COMPAT PASS" : "COMPAT FAIL: localStorage unavailable")
                         + " webkit=" + engine.getUserAgent());
